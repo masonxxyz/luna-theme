@@ -2255,28 +2255,6 @@ index b57bbec73ccebf3d23723a135c023885dfe37680..062b5f649731c7ce56e9fa5a82bf5674
        {...props}
        className={cn(
          "relative overflow-visible text-foreground",
-diff --git a/apps/web/src/components/settings/SettingsPanels.tsx b/apps/web/src/components/settings/SettingsPanels.tsx
-index 7aa7dc0d6a69252e1a127653b5bb2f37203a7be3..ad56d9dc23f4767cfdeb45b963405e325c0b98a1 100644
---- a/apps/web/src/components/settings/SettingsPanels.tsx
-+++ b/apps/web/src/components/settings/SettingsPanels.tsx
-@@ -539,7 +539,7 @@ export function useSettingsRestore(onRestored?: () => void) {
-   const isBackgroundActivityDirty = hasChangedBackgroundActivitySettings(settings);
- 
-   const changedSettingLabels = [
--    ...(hiddenNavigationEntries.length > 0 ? [gt`Navigation entries`] : []),
-+    ...(hiddenNavigationEntries.includes("usage") ? [gt`Usage shortcut`] : []),
-     ...(theme !== "system" ? [gt`Theme`] : []),
-     ...(!followSystem ? [gt`Follow system`] : []),
-     ...(themeHalves !== null ? [gt`Theme mix`] : []),
-@@ -837,7 +837,7 @@ export function useSettingsRestore(onRestored?: () => void) {
-       pullRequestLinksOpenInApp: DEFAULT_UNIFIED_SETTINGS.pullRequestLinksOpenInApp,
-       enableAgentBrowserAccess: DEFAULT_UNIFIED_SETTINGS.enableAgentBrowserAccess,
-     });
--    setHiddenNavigationEntries([]);
-+    setHiddenNavigationEntries((current) => current.filter((entry) => entry !== "usage"));
-     setResizeImageAttachments(DEFAULT_RESIZE_IMAGE_ATTACHMENTS);
-     onRestored?.();
-   };
 diff --git a/apps/web/src/components/settings/SettingsScopeSentence.tsx b/apps/web/src/components/settings/SettingsScopeSentence.tsx
 index e58dc1f09dcb62ee190b188f66d2e0fdff257acf..a56e372a5b9b1f29c2924e08012cba0d0c0977ab 100644
 --- a/apps/web/src/components/settings/SettingsScopeSentence.tsx
@@ -2537,7 +2515,7 @@ index 32158cb505ae549d1978037789dc72617d30ac4e..afbf543f33c10b0f6e39b8f41934723e
    );
  }
 diff --git a/apps/web/src/components/settings/SidebarNavigationSettings.browser.test.tsx b/apps/web/src/components/settings/SidebarNavigationSettings.browser.test.tsx
-index f038caf9e1cf25f3ef6f95161b86faf11b595c5e..d8137f25751976e7727a3b3204710589fc181009 100644
+index f038caf9e1cf25f3ef6f95161b86faf11b595c5e..3296dbdbe7087259750ac1b13b2119fa9ac64c00 100644
 --- a/apps/web/src/components/settings/SidebarNavigationSettings.browser.test.tsx
 +++ b/apps/web/src/components/settings/SidebarNavigationSettings.browser.test.tsx
 @@ -5,7 +5,7 @@ import "~/index.css";
@@ -2549,159 +2527,28 @@ index f038caf9e1cf25f3ef6f95161b86faf11b595c5e..d8137f25751976e7727a3b3204710589
  
  function withCleanHiddenEntries(): Disposable {
    localStorage.removeItem(STORAGE_KEY);
-@@ -17,32 +17,18 @@ function withCleanHiddenEntries(): Disposable {
- }
+@@ -26,13 +26,18 @@ describe("SidebarNavigationSettings", () => {
+     await expect.element(trigger).toBeVisible();
+     await userEvent.click(trigger);
  
- describe("SidebarNavigationSettings", () => {
--  it("toggles entries from the menu and resets hidden entries", async () => {
-+  it("toggles and restores the Usage shortcut", async () => {
-     using _cleanup = withCleanHiddenEntries();
-     await page.viewport(900, 600);
-     await using screen = await render(<SidebarNavigationSettings />);
++    const pullRequestsItem = page.getByRole("menuitemcheckbox", { name: "Pull requests" });
++    await expect.element(pullRequestsItem).toHaveAttribute("aria-checked", "true");
++    await userEvent.click(pullRequestsItem);
++    await expect.element(pullRequestsItem).toHaveAttribute("aria-checked", "false");
++
+     const issuesItem = page.getByRole("menuitemcheckbox", { name: "Issues" });
+     await expect.element(issuesItem).toHaveAttribute("aria-checked", "true");
+     await userEvent.click(issuesItem);
+     await expect.element(issuesItem).toHaveAttribute("aria-checked", "false");
  
--    const trigger = screen.getByRole("button", { name: "Navigation entries: 3 of 3 on" });
--    await expect.element(trigger).toBeVisible();
--    await userEvent.click(trigger);
--
--    const issuesItem = page.getByRole("menuitemcheckbox", { name: "Issues" });
--    await expect.element(issuesItem).toHaveAttribute("aria-checked", "true");
--    await userEvent.click(issuesItem);
--    await expect.element(issuesItem).toHaveAttribute("aria-checked", "false");
--
--    await expect
+     await expect
 -      .element(screen.getByRole("button", { name: "Navigation entries: 2 of 3 on" }))
--      .toBeVisible();
--
--    await userEvent.keyboard("{Escape}");
--    const resetButton = screen.getByRole("button", { name: "Show all navigation entries" });
--    await expect.element(resetButton).toBeVisible();
-+    const toggle = screen.getByRole("switch", { name: "Usage shortcut" });
-+    await expect.element(toggle).toHaveAttribute("aria-checked", "true");
-+    await userEvent.click(toggle);
-+    await expect.element(toggle).toHaveAttribute("aria-checked", "false");
-+    const resetButton = screen.getByRole("button", { name: "Show Usage shortcut" });
-     await userEvent.click(resetButton);
--
--    await expect
--      .element(screen.getByRole("button", { name: "Navigation entries: 3 of 3 on" }))
--      .toBeVisible();
-+    await expect.element(toggle).toHaveAttribute("aria-checked", "true");
-     await expect.element(resetButton).not.toBeInTheDocument();
-   });
- });
-diff --git a/apps/web/src/components/settings/SidebarNavigationSettings.tsx b/apps/web/src/components/settings/SidebarNavigationSettings.tsx
-index b8ac011caf764e15fca3b8486469c811063b059a..4c9cebd1bf5c4860405777cf1afc711ed0cdd788 100644
---- a/apps/web/src/components/settings/SidebarNavigationSettings.tsx
-+++ b/apps/web/src/components/settings/SidebarNavigationSettings.tsx
-@@ -1,90 +1,34 @@
--import {
--  NAVIGATION_ENTRY_LABELS,
--  OPTIONAL_NAVIGATION_ENTRIES,
--} from "@t3tools/client-runtime/navigation-entries";
--import { T, useGT, useMessages, Var } from "gt-react";
--import { ChartNoAxesColumnIcon, ChevronDownIcon } from "lucide-react";
-+import { T, useGT } from "gt-react";
- import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
--import { IssueGlyph } from "../issue/issuePresentation";
--import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
--import { Button } from "../ui/button";
--import { Menu, MenuCheckboxItem, MenuPopup, MenuTrigger } from "../ui/menu";
-+import { Switch } from "../ui/switch";
- import { SettingResetButton, SettingsRow } from "./settingsLayout";
- import { useSearchableSetting } from "./settingsSearch";
++      .element(screen.getByRole("button", { name: "Navigation entries: 1 of 3 on" }))
+       .toBeVisible();
  
--const NAVIGATION_ENTRY_ICONS = {
--  pullRequests: PullRequestGlyph.pullRequest,
--  issues: IssueGlyph.issue,
--  usage: ChartNoAxesColumnIcon,
--} as const;
--
- export function SidebarNavigationSettings() {
-   const gt = useGT();
--  const m = useMessages();
-   const setting = useSearchableSetting();
-   const [hidden, setHidden] = useHiddenNavigationEntries();
--  const visibleCount = OPTIONAL_NAVIGATION_ENTRIES.filter(
--    (entry) => !hidden.includes(entry),
--  ).length;
-+  const visible = !hidden.includes("usage");
-+  const showUsage = () => setHidden((current) => current.filter((entry) => entry !== "usage"));
-   return (
-     <SettingsRow
-       {...setting("navigation-entries")}
-       devicePreference
--      description={
--        <T>
--          Choose which links appear in the sidebar. Settings always stays visible. Saved on this
--          device.
--        </T>
--      }
-+      description={<T>Show the Usage shortcut beside your profile in the sidebar.</T>}
-       resetAction={
--        hidden.length > 0 ? (
--          <SettingResetButton
--            ariaLabel={gt`Show all navigation entries`}
--            onClick={() => setHidden([])}
--          />
--        ) : null
-+        visible ? null : (
-+          <SettingResetButton ariaLabel={gt`Show Usage shortcut`} onClick={showUsage} />
-+        )
-       }
-       control={
--        <Menu>
--          <MenuTrigger
--            render={
--              <Button
--                variant="outline"
--                size="sm"
--                className="w-full justify-between sm:w-44"
--                aria-label={gt`Navigation entries: ${{ enabled: visibleCount }} of ${{ total: OPTIONAL_NAVIGATION_ENTRIES.length }} on`}
--              />
--            }
--          >
--            <T>
--              <Var>{visibleCount}</Var> of <Var>{OPTIONAL_NAVIGATION_ENTRIES.length}</Var> on
--            </T>
--            <ChevronDownIcon aria-hidden />
--          </MenuTrigger>
--          <MenuPopup align="end">
--            {OPTIONAL_NAVIGATION_ENTRIES.map((entry) => {
--              const Icon = NAVIGATION_ENTRY_ICONS[entry];
--              const label = m(NAVIGATION_ENTRY_LABELS[entry]);
--              return (
--                <MenuCheckboxItem
--                  key={entry}
--                  indicatorPlacement="end"
--                  checked={!hidden.includes(entry)}
--                  onCheckedChange={(checked) =>
--                    setHidden((current) =>
--                      checked ? current.filter((value) => value !== entry) : [...current, entry],
--                    )
--                  }
--                >
--                  <span className="flex items-center gap-2">
--                    <Icon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
--                    <span>{label}</span>
--                  </span>
--                </MenuCheckboxItem>
--              );
--            })}
--          </MenuPopup>
--        </Menu>
-+        <Switch
-+          aria-label={gt`Usage shortcut`}
-+          checked={visible}
-+          onCheckedChange={(checked) => {
-+            if (checked) showUsage();
-+            else setHidden((current) => [...current, "usage"]);
-+          }}
-+        />
-       }
-     />
-   );
+     await userEvent.keyboard("{Escape}");
 diff --git a/apps/web/src/components/settings/settingsSearch.ts b/apps/web/src/components/settings/settingsSearch.ts
-index 1b865ef292780f6733b772ba56fc53aa63a2c30c..63d046ba1fe992a488bfc3184a5e01a40fa713c7 100644
+index 1b865ef292780f6733b772ba56fc53aa63a2c30c..a7874c0f21cb128b70152a536dd12f73ec1454d1 100644
 --- a/apps/web/src/components/settings/settingsSearch.ts
 +++ b/apps/web/src/components/settings/settingsSearch.ts
 @@ -18,6 +18,7 @@ import { commandLabel } from "./KeybindingsSettings.logic";
@@ -2733,18 +2580,6 @@ index 1b865ef292780f6733b772ba56fc53aa63a2c30c..63d046ba1fe992a488bfc3184a5e01a4
    {
      id: "storage-worktree-keep-when",
      targetId: "storage-worktrees",
-@@ -517,9 +525,9 @@ const SETTINGS_SEARCH_ITEMS = [
-   },
-   {
-     id: "navigation-entries",
--    title: msg("Navigation entries"),
-+    title: msg("Usage shortcut"),
-     to: "/settings/general",
--    searchTerms: [msg("hide show sidebar tabs pull requests issues usage")],
-+    searchTerms: [msg("hide show sidebar navigation entries usage")],
-   },
-   {
-     id: "project-order",
 @@ -1713,6 +1721,7 @@ export type SettingsSearchItemId = (typeof SETTINGS_SEARCH_ITEMS)[number]["id"];
  const SEARCH_ITEMS_BY_ID = new Map(SETTINGS_SEARCH_ITEMS.map((item) => [item.id, item] as const));
  
@@ -3020,47 +2855,26 @@ index 35a6f7806972e9dc9e039ce6115eba24451abbdf..445dec40284d09a93e497d942adb6e0e
  
    return (
 diff --git a/apps/web/src/components/sidebar/SidebarChrome.tsx b/apps/web/src/components/sidebar/SidebarChrome.tsx
-index 28c7d064bfbdf6962d7b53a665ce40376108d9cf..10080ec28726c39e5864cdec20aeb3efa803ca0c 100644
+index 28c7d064bfbdf6962d7b53a665ce40376108d9cf..1b8f74aa8da13012a3c5476765bab661001c7756 100644
 --- a/apps/web/src/components/sidebar/SidebarChrome.tsx
 +++ b/apps/web/src/components/sidebar/SidebarChrome.tsx
-@@ -1,6 +1,7 @@
+@@ -1,4 +1,4 @@
 -import { ArrowLeftIcon, ArrowRightIcon, ChartNoAxesColumnIcon, SettingsIcon } from "lucide-react";
 +import { ArrowLeftIcon, ArrowRightIcon, ChartNoAxesColumnIcon } from "lucide-react";
  import type { ReactNode } from "react";
--import { T, useGT } from "gt-react";
-+import { NAVIGATION_ENTRY_LABELS } from "@t3tools/client-runtime/navigation-entries";
-+import { T, useGT, useMessages } from "gt-react";
+ import { T, useGT } from "gt-react";
  import { memo } from "react";
- import { Link, useLocation, useNavigate } from "@tanstack/react-router";
- 
-@@ -16,8 +17,8 @@ import {
- import { hasMcpFailuresAtom } from "../../state/presentation";
+@@ -17,7 +17,8 @@ import { hasMcpFailuresAtom } from "../../state/presentation";
  import { primaryServerKeybindingsAtom } from "../../state/server";
  import { cn } from "../../lib/utils";
--import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
+ import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
 -import { T3Wordmark } from "../T3Wordmark";
 +import { SidebarProfileAvatar } from "../ProfileAvatar";
 +import { LunaMark } from "../LunaMark";
  import {
    resolveEnvironmentIdentificationPillLabel,
    resolveSidebarStageBackdropVariant,
-@@ -34,15 +35,11 @@ import {
-   SidebarTrigger,
-   useSidebarMobile,
- } from "../ui/sidebar";
--import { readPullRequestListPreferences } from "../pullRequest/pullRequestListPreferences";
--import { readIssueListPreferences } from "../issue/issueListPreferences";
--import { IssueGlyph } from "../issue/issuePresentation";
- import { isSidebarUtilityPage, useNavigateToMainApp } from "./mainAppLocation";
- import { SidebarThreadUndoNotice } from "./SidebarThreadUndoNotice";
- import { SidebarHostPressureWarning } from "./SidebarHostPressureWarning";
- import { SidebarProviderUpdatePill } from "./SidebarProviderUpdatePill";
- import { SidebarUpdateArchitectureWarning, SidebarUpdatePill } from "./SidebarUpdatePill";
--import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
- import { observeResize } from "~/lib/observeResize";
- import { SharedTooltipTrigger } from "../ui/shared-tooltip";
- 
-@@ -175,7 +172,7 @@ function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
+@@ -175,7 +176,7 @@ function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
    const gt = useGT();
    return (
      <Link
@@ -3069,7 +2883,7 @@ index 28c7d064bfbdf6962d7b53a665ce40376108d9cf..10080ec28726c39e5864cdec20aeb3ef
        className={cn(
          "relative z-10 ml-[var(--workspace-titlebar-content-left)] hidden h-7 w-fit min-w-0 shrink-0 items-center overflow-hidden rounded-md outline-hidden ring-ring focus-visible:ring-2 focus-visible:ring-inset md:flex",
          onBackdrop ? "text-white" : "text-foreground",
-@@ -190,7 +187,7 @@ function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
+@@ -190,7 +191,7 @@ function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
  function SidebarBrandMark({ onBackdrop }: { onBackdrop: boolean }) {
    return (
      <span className="inline-flex min-w-0 items-baseline gap-1 text-sm font-medium tracking-tight">
@@ -3078,7 +2892,7 @@ index 28c7d064bfbdf6962d7b53a665ce40376108d9cf..10080ec28726c39e5864cdec20aeb3ef
        <span
          className={cn(
            "truncate [text-box:trim-both_cap_alphabetic] supports-[text-box:trim-both_cap_alphabetic]:py-1",
-@@ -198,7 +195,7 @@ function SidebarBrandMark({ onBackdrop }: { onBackdrop: boolean }) {
+@@ -198,7 +199,7 @@ function SidebarBrandMark({ onBackdrop }: { onBackdrop: boolean }) {
          )}
        >
          {/* oxlint-disable-next-line t3code/no-untranslated-copy -- product wordmark */}
@@ -3087,41 +2901,7 @@ index 28c7d064bfbdf6962d7b53a665ce40376108d9cf..10080ec28726c39e5864cdec20aeb3ef
        </span>
      </span>
    );
-@@ -229,6 +226,7 @@ function SidebarUtilityItem({
- 
- const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
-   const navigate = useNavigate();
-+  const m = useMessages();
-   const navigateToMainApp = useNavigateToMainApp();
-   const gt = useGT();
-   const { isMobile, setOpenMobile } = useSidebarMobile();
-@@ -236,25 +234,12 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
-     select: (location) => isSidebarUtilityPage(location.pathname),
-   });
-   const hasMcpFailures = useAtomValue(hasMcpFailuresAtom);
--  const pullRequestsSupported = usePullRequestsSupported();
--  const issuesSupported = useIssuesSupported();
-   const [hiddenEntries] = useHiddenNavigationEntries();
-   const closeMobileSidebar = () => {
-     if (isMobile) {
-       setOpenMobile(false);
-     }
-   };
--  const handlePullRequestsClick = () => {
--    closeMobileSidebar();
--    void navigate({
--      to: "/pull-requests",
--      search: readPullRequestListPreferences(),
--    });
--  };
--  const handleIssuesClick = () => {
--    closeMobileSidebar();
--    void navigate({ to: "/issues", search: readIssueListPreferences() });
--  };
-   const handleSettingsClick = () => {
-     closeMobileSidebar();
-     void navigate({ to: "/settings" });
-@@ -289,7 +274,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
+@@ -289,7 +290,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
            <SidebarUtilityItem
              icon={
                <>
@@ -3130,32 +2910,6 @@ index 28c7d064bfbdf6962d7b53a665ce40376108d9cf..10080ec28726c39e5864cdec20aeb3ef
                  {hasMcpFailures ? (
                    <span
                      aria-hidden
-@@ -301,24 +286,10 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
-             label={gt`Settings`}
-             onClick={handleSettingsClick}
-           />
--          {pullRequestsSupported && !hiddenEntries.includes("pullRequests") ? (
--            <SidebarUtilityItem
--              icon={<PullRequestGlyph.pullRequest />}
--              label={gt`Pull requests`}
--              onClick={handlePullRequestsClick}
--            />
--          ) : null}
--          {issuesSupported && !hiddenEntries.includes("issues") ? (
--            <SidebarUtilityItem
--              icon={<IssueGlyph.issue />}
--              label={gt({ context: "sidebar link to the list of issues" })`Issues`}
--              onClick={handleIssuesClick}
--            />
--          ) : null}
-           {!hiddenEntries.includes("usage") ? (
-             <SidebarUtilityItem
-               icon={<ChartNoAxesColumnIcon />}
--              label={gt`Usage`}
-+              label={m(NAVIGATION_ENTRY_LABELS.usage)}
-               onClick={handleUsageClick}
-             />
-           ) : null}
 diff --git a/apps/web/src/components/sidebar/SidebarDraftBlock.tsx b/apps/web/src/components/sidebar/SidebarDraftBlock.tsx
 index a6400b70fb4dbeac31641b57f49099fdf32d069a..124b56f64510ec777474e05be46010e8bd765923 100644
 --- a/apps/web/src/components/sidebar/SidebarDraftBlock.tsx
@@ -3486,7 +3240,7 @@ index 987c4c09a91156d50d6cf1396f20cfc88adf4ad3..52f2a5d4fc9226c7b6d29d67d62af8d8
          {context ? <span className="text-sm">{context}</span> : null}
        </div>
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index 41a48e136b4b4d57286585d089ac09f5887bf327..7f42410dbf2e87c6230f8fccf97bb71b1294bf4f 100644
+index 41a48e136b4b4d57286585d089ac09f5887bf327..3ec623876d6a20c16cb7d03d2d6f531f75889c60 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
 @@ -11044,10 +11044,6 @@
@@ -3588,33 +3342,7 @@ index 41a48e136b4b4d57286585d089ac09f5887bf327..7f42410dbf2e87c6230f8fccf97bb71b
    "ec045fc4902f8611": "Intervall für Anbieterzustand",
    "bae66b38e31db722": "Verfügbarkeit, Versionen und Anmeldestatus der Anbieter aktualisieren. Aktualisierungen des Modellkatalogs folgen den Update-Prüfungen der Anbieter.",
    "4105164e21ea3baf": "Energiemonitor des Hosts",
-@@ -19115,7 +19150,6 @@
-   "f6e315143348a1ff": "Stellt diese App und jeden verbundenen Rechner um, dessen Datenbank die Ziel-Version unterstützt.",
-   "22ebda96e6e5d30b": "Update-Kanal",
-   "8e331bd08e2e005e": "Stellt den Release-Kanal der gehosteten App um.",
--  "36c7621ada1896ee": "Navigationseinträge",
-   "660d62a2c17be79f": "Design",
-   "0acdabe0cc54abe7": "System folgen",
-   "a0e2f0f6d62630a3": "Design-Mischung",
-@@ -19501,9 +19535,6 @@
-   "9576ed9e37ba8a78": "Einstellungssuche leeren",
-   "df39fd80b3b9e7e7": "Suchergebnisse in den Einstellungen",
-   "be82bbfef472ab44": "Keine Einstellungen gefunden",
--  "6dc60d2bf74253b3": "Alle Navigationseinträge anzeigen",
--  "4ffc7bec32e0b867": ["Navigationseinträge: ", ["enabled"], " von ", ["total"], " an"],
--  "e164e8883d084536": "Wähle die Links für die Seitenleiste. Einstellungen bleibt immer sichtbar. Auf diesem Gerät gespeichert.",
-   "7d79f3ae32610465": [
-     {
-       "i": 1,
-@@ -21234,7 +21265,6 @@
-   "a21b972592cbd8b3": "typografie text graustufen kantenglättung macos dünn",
-   "11d55d2e33a6a8b3": "lange zeilen codeblöcke diffs dateivorschauen umbruch",
-   "c545435b9a68df44": "gleiche repositorys zusammenfassen umgebungen seitenleiste",
--  "39194bef4bf64ce3": "ausblenden anzeigen Seitenleiste Tabs Pull Requests Issues Nutzung",
-   "097214df6550b5b2": "projekte sortieren seitenleiste manuell erstellt zuletzt",
-   "f1057208d1899124": "zurückstellen vorlagen zeiten später heute abend morgen nächste woche erinnern",
-   "79cc709a153be9b7": "nutzung kontingent rate limit zurücksetzen aufwecken wiederherstellen fortsetzen",
-@@ -21473,7 +21503,6 @@
+@@ -21473,7 +21508,6 @@
    "5d79960ab601b701": "Tastenkürzel wählen",
    "2fbd421139ce3c29": "Zurück",
    "c4828c33d09ed09c": "Vorwärts",
@@ -3622,7 +3350,7 @@ index 41a48e136b4b4d57286585d089ac09f5887bf327..7f42410dbf2e87c6230f8fccf97bb71b
    "aba2fe3ecdb4e1ed": [
      [
        "count",
-@@ -23542,5 +23571,35 @@
+@@ -23542,5 +23576,31 @@
    "50423d47fe8e463f": "Diese Kopie kann keine Updates installieren. Starte das AppImage direkt oder installiere unter Ubuntu oder Debian das .deb-Paket.",
    "c38ec1ad5100c82e": "Manuelles Update erforderlich",
    "bfd4ecb7c3b3287e": "Downloads öffnen",
@@ -3648,19 +3376,15 @@ index 41a48e136b4b4d57286585d089ac09f5887bf327..7f42410dbf2e87c6230f8fccf97bb71b
 +  "b40217dc5989ea0e": "Konto verwalten",
 +  "7eefcf3b749b10fe": "Umgebungen",
 +  "25415cc0bf291cfb": "Freigabe und Zugriff",
-+  "f7cbbb7284f51a42": "Verknüpfung zur Nutzung",
 +  "8a135e63b19b5636": "Einstellungen",
-+  "0e6454e1e36ce453": "Verknüpfung zur Nutzung anzeigen",
-+  "7b0429bc05a09dd1": "Zeige die Verknüpfung zur Nutzung neben deinem Profil in der Seitenleiste an.",
 +  "8ff97a0106dce00f": "Name und Profilbild",
 +  "792a646b0536ef26": "Profil Name Bild Avatar Foto E-Mail anmelden abmelden T3 Connect",
-+  "c01eb84cdf1c2330": "ausblenden anzeigen Seitenleiste Navigation Einträge Nutzung",
 +  "e7e4f7d4cdb3bd8c": "Luna-Startseite",
 +  "9f7e11e10f43ec0f": "Neu starten",
 +  "da40b3b52a1803dc": [["percent"], "%"]
  }
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index f7a5b05fd6adad55b777d708724656967082c29c..1e0e931d9194085b7396d7e4858209e3f25c026b 100644
+index f7a5b05fd6adad55b777d708724656967082c29c..5a33358db5896bced3d9447c62c203d35cedda19 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
 @@ -8237,7 +8237,11 @@
@@ -3788,33 +3512,7 @@ index f7a5b05fd6adad55b777d708724656967082c29c..1e0e931d9194085b7396d7e4858209e3
    "ec045fc4902f8611": "Provider health interval",
    "bae66b38e31db722": "Refresh provider availability, versions, and auth state. Model catalog updates follow Provider update checks.",
    "4105164e21ea3baf": "Host power monitor",
-@@ -18826,7 +18869,6 @@
-   "f6e315143348a1ff": "Switches this app and every connected machine whose database the target release supports.",
-   "22ebda96e6e5d30b": "Update track",
-   "8e331bd08e2e005e": "Switches the hosted app release channel.",
--  "36c7621ada1896ee": "Navigation entries",
-   "660d62a2c17be79f": "Theme",
-   "0acdabe0cc54abe7": "Follow system",
-   "a0e2f0f6d62630a3": "Theme mix",
-@@ -19212,9 +19254,6 @@
-   "9576ed9e37ba8a78": "Clear settings search",
-   "df39fd80b3b9e7e7": "Settings search results",
-   "be82bbfef472ab44": "No settings found",
--  "6dc60d2bf74253b3": "Show all navigation entries",
--  "4ffc7bec32e0b867": ["Navigation entries: ", ["enabled"], " of ", ["total"], " on"],
--  "e164e8883d084536": "Choose which links appear in the sidebar. Settings always stays visible. Saved on this device.",
-   "7d79f3ae32610465": [
-     {
-       "i": 1,
-@@ -20896,7 +20935,6 @@
-   "a21b972592cbd8b3": "typography text grayscale anti aliasing macos thin",
-   "11d55d2e33a6a8b3": "long lines code blocks diffs file previews",
-   "c545435b9a68df44": "combine matching repositories environments sidebar",
--  "39194bef4bf64ce3": "hide show sidebar tabs pull requests issues usage",
-   "097214df6550b5b2": "sort projects sidebar manual created recent",
-   "f1057208d1899124": "snooze presets times later tonight tomorrow next week remind",
-   "79cc709a153be9b7": "usage quota rate limit reset wake recover continue",
-@@ -21121,7 +21159,6 @@
+@@ -21121,7 +21164,6 @@
    "5d79960ab601b701": "Choose shortcut",
    "2fbd421139ce3c29": "Go back",
    "c4828c33d09ed09c": "Go forward",
@@ -3822,7 +3520,7 @@ index f7a5b05fd6adad55b777d708724656967082c29c..1e0e931d9194085b7396d7e4858209e3
    "aba2fe3ecdb4e1ed": [
      [
        "count",
-@@ -23167,5 +23204,35 @@
+@@ -23167,5 +23209,31 @@
    "50423d47fe8e463f": "This copy can’t install updates. Run the AppImage directly or install the .deb on Ubuntu or Debian.",
    "c38ec1ad5100c82e": "Manual update required",
    "bfd4ecb7c3b3287e": "Open downloads",
@@ -3848,19 +3546,15 @@ index f7a5b05fd6adad55b777d708724656967082c29c..1e0e931d9194085b7396d7e4858209e3
 +  "b40217dc5989ea0e": "Manage account",
 +  "7eefcf3b749b10fe": "Environments",
 +  "25415cc0bf291cfb": "Sharing & access",
-+  "f7cbbb7284f51a42": "Usage shortcut",
 +  "8a135e63b19b5636": "Settings",
-+  "0e6454e1e36ce453": "Show Usage shortcut",
-+  "7b0429bc05a09dd1": "Show the Usage shortcut beside your profile in the sidebar.",
 +  "8ff97a0106dce00f": "Name and profile photo",
 +  "792a646b0536ef26": "profile name picture avatar photo email sign in sign out T3 Connect",
-+  "c01eb84cdf1c2330": "hide show sidebar navigation entries usage",
 +  "e7e4f7d4cdb3bd8c": "Luna home",
 +  "9f7e11e10f43ec0f": "Restart",
 +  "da40b3b52a1803dc": [["percent"], "%"]
  }
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index b5223d050b0371ad5c5862fb2537fe8140826bfc..c01bce219e9e96127c4f71422b1b3e1dae1bcf19 100644
+index b5223d050b0371ad5c5862fb2537fe8140826bfc..4eba7cb952fe0c908d62c530c3df3f389a39a7a5 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
 @@ -8376,7 +8376,11 @@
@@ -3988,33 +3682,7 @@ index b5223d050b0371ad5c5862fb2537fe8140826bfc..c01bce219e9e96127c4f71422b1b3e1d
    "ec045fc4902f8611": "Intervalo de estado de los proveedores",
    "bae66b38e31db722": "Actualiza la disponibilidad, las versiones y el estado de autenticación de los proveedores. Las actualizaciones del catálogo de modelos siguen a las comprobaciones de actualización de proveedores.",
    "4105164e21ea3baf": "Monitor de energía del host",
-@@ -19045,7 +19088,6 @@
-   "f6e315143348a1ff": "Cambia esta app y todas las máquinas conectadas cuya base de datos admita la versión de destino.",
-   "22ebda96e6e5d30b": "Canal de actualizaciones",
-   "8e331bd08e2e005e": "Cambia el canal de versiones de la app alojada.",
--  "36c7621ada1896ee": "Elementos de navegación",
-   "660d62a2c17be79f": "Tema",
-   "0acdabe0cc54abe7": "Seguir al sistema",
-   "a0e2f0f6d62630a3": "Mezcla de temas",
-@@ -19431,9 +19473,6 @@
-   "9576ed9e37ba8a78": "Borrar búsqueda de ajustes",
-   "df39fd80b3b9e7e7": "Resultados de búsqueda de ajustes",
-   "be82bbfef472ab44": "No se encontraron ajustes",
--  "6dc60d2bf74253b3": "Mostrar todos los elementos de navegación",
--  "4ffc7bec32e0b867": ["Elementos de navegación: ", ["enabled"], " de ", ["total"], " activados"],
--  "e164e8883d084536": "Elige qué enlaces aparecen en la barra lateral. Ajustes siempre permanece visible. Se guarda en este dispositivo.",
-   "7d79f3ae32610465": [
-     {
-       "i": 1,
-@@ -21141,7 +21180,6 @@
-   "a21b972592cbd8b3": "tipografía texto escala de grises antialiasing macos fina",
-   "11d55d2e33a6a8b3": "líneas largas bloques de código diffs vistas previas de archivos",
-   "c545435b9a68df44": "combinar repositorios coincidentes entornos barra lateral",
--  "39194bef4bf64ce3": "ocultar mostrar barra lateral pestañas solicitudes de incorporación incidencias uso",
-   "097214df6550b5b2": "ordenar proyectos barra lateral manual creados recientes",
-   "f1057208d1899124": "posponer valores predefinidos horas más tarde esta noche mañana la próxima semana recordar",
-   "79cc709a153be9b7": "uso cuota límite de uso restablecer reactivar recuperar continuar",
-@@ -21380,7 +21418,6 @@
+@@ -21380,7 +21423,6 @@
    "5d79960ab601b701": "Elegir atajo",
    "2fbd421139ce3c29": "Atrás",
    "c4828c33d09ed09c": "Adelante",
@@ -4022,7 +3690,7 @@ index b5223d050b0371ad5c5862fb2537fe8140826bfc..c01bce219e9e96127c4f71422b1b3e1d
    "aba2fe3ecdb4e1ed": [
      [
        "count",
-@@ -23471,5 +23508,35 @@
+@@ -23471,5 +23513,31 @@
      "Actualiza T3 Code a la versión ",
      ["version"],
      " manualmente en este equipo."
@@ -4048,19 +3716,15 @@ index b5223d050b0371ad5c5862fb2537fe8140826bfc..c01bce219e9e96127c4f71422b1b3e1d
 +  "b40217dc5989ea0e": "Gestionar cuenta",
 +  "7eefcf3b749b10fe": "Entornos",
 +  "25415cc0bf291cfb": "Uso compartido y acceso",
-+  "f7cbbb7284f51a42": "Acceso directo a Uso",
 +  "8a135e63b19b5636": "Ajustes",
-+  "0e6454e1e36ce453": "Mostrar acceso directo a Uso",
-+  "7b0429bc05a09dd1": "Muestra el acceso directo a Uso junto a tu perfil en la barra lateral.",
 +  "8ff97a0106dce00f": "Nombre y foto de perfil",
 +  "792a646b0536ef26": "perfil nombre imagen avatar foto correo iniciar cerrar sesión T3 Connect",
-+  "c01eb84cdf1c2330": "ocultar mostrar barra lateral navegación entradas uso",
 +  "e7e4f7d4cdb3bd8c": "Inicio de Luna",
 +  "9f7e11e10f43ec0f": "Reiniciar",
 +  "da40b3b52a1803dc": [["percent"], "%"]
  }
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index 8d48a31fbf0acf65be72e7d1ca9041adffdc7f20..4f74489f5a3c8716724ac3107f1974ffa0d41d45 100644
+index 8d48a31fbf0acf65be72e7d1ca9041adffdc7f20..ee7b158f33ad228ca0eed09d28dc9049ccbbc07c 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
 @@ -8423,7 +8423,11 @@
@@ -4188,33 +3852,7 @@ index 8d48a31fbf0acf65be72e7d1ca9041adffdc7f20..4f74489f5a3c8716724ac3107f1974ff
    "ec045fc4902f8611": "Intervalle de santé des fournisseurs",
    "bae66b38e31db722": "Actualise la disponibilité, les versions et l’état d’authentification des fournisseurs. Les mises à jour du catalogue de modèles suivent les vérifications de mise à jour des fournisseurs.",
    "4105164e21ea3baf": "Moniteur d’alimentation de l’hôte",
-@@ -19146,7 +19189,6 @@
-   "f6e315143348a1ff": "Bascule cette app et chaque machine connectée dont la base de données est prise en charge par la version cible.",
-   "22ebda96e6e5d30b": "Canal de mise à jour",
-   "8e331bd08e2e005e": "Change le canal de version de l’app hébergée.",
--  "36c7621ada1896ee": "Éléments de navigation",
-   "660d62a2c17be79f": "Thème",
-   "0acdabe0cc54abe7": "Suivre le système",
-   "a0e2f0f6d62630a3": "Mélange du thème",
-@@ -19532,9 +19574,6 @@
-   "9576ed9e37ba8a78": "Effacer la recherche dans les paramètres",
-   "df39fd80b3b9e7e7": "Résultats de la recherche dans les paramètres",
-   "be82bbfef472ab44": "Aucun paramètre trouvé",
--  "6dc60d2bf74253b3": "Afficher tous les éléments de navigation",
--  "4ffc7bec32e0b867": ["Éléments de navigation : ", ["enabled"], " sur ", ["total"], " activés"],
--  "e164e8883d084536": "Choisissez les liens de la barre latérale. Les paramètres restent toujours visibles. Enregistré sur cet appareil.",
-   "7d79f3ae32610465": [
-     {
-       "i": 1,
-@@ -21272,7 +21311,6 @@
-   "a21b972592cbd8b3": "typographie texte niveaux de gris anticrénelage macos fin",
-   "11d55d2e33a6a8b3": "lignes longues blocs de code diffs aperçus de fichiers",
-   "c545435b9a68df44": "combiner dépôts correspondants environnements barre latérale",
--  "39194bef4bf64ce3": "masquer afficher barre latérale onglets pull requests tickets utilisation",
-   "097214df6550b5b2": "trier projets barre latérale manuel créés récents",
-   "f1057208d1899124": "reporter préréglages heures plus tard ce soir demain semaine prochaine rappel",
-   "79cc709a153be9b7": "utilisation quota limite de débit réinitialisation réveil récupérer continuer",
-@@ -21501,7 +21539,6 @@
+@@ -21501,7 +21544,6 @@
    "5d79960ab601b701": "Choisir un raccourci",
    "2fbd421139ce3c29": "Revenir en arrière",
    "c4828c33d09ed09c": "Avancer",
@@ -4222,7 +3860,7 @@ index 8d48a31fbf0acf65be72e7d1ca9041adffdc7f20..4f74489f5a3c8716724ac3107f1974ff
    "aba2fe3ecdb4e1ed": [
      [
        "count",
-@@ -23579,5 +23616,35 @@
+@@ -23579,5 +23621,31 @@
      "Sur cette machine, mettez T3 Code à jour manuellement vers la version ",
      ["version"],
      "."
@@ -4248,19 +3886,15 @@ index 8d48a31fbf0acf65be72e7d1ca9041adffdc7f20..4f74489f5a3c8716724ac3107f1974ff
 +  "b40217dc5989ea0e": "Gérer le compte",
 +  "7eefcf3b749b10fe": "Environnements",
 +  "25415cc0bf291cfb": "Partage et accès",
-+  "f7cbbb7284f51a42": "Raccourci Utilisation",
 +  "8a135e63b19b5636": "Réglages",
-+  "0e6454e1e36ce453": "Afficher le raccourci Utilisation",
-+  "7b0429bc05a09dd1": "Afficher le raccourci Utilisation à côté de votre profil dans la barre latérale.",
 +  "8ff97a0106dce00f": "Nom et photo de profil",
 +  "792a646b0536ef26": "profil nom image avatar photo e-mail connexion déconnexion T3 Connect",
-+  "c01eb84cdf1c2330": "masquer afficher barre latérale navigation entrées utilisation",
 +  "e7e4f7d4cdb3bd8c": "Accueil de Luna",
 +  "9f7e11e10f43ec0f": "Redémarrer",
 +  "da40b3b52a1803dc": [["percent"], "%"]
  }
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index 9a1da4812c541c3292c56c698fd45f0ae9b91fed..45915ce06a8ddc127184a1b57cae414e6bbbbe2c 100644
+index 9a1da4812c541c3292c56c698fd45f0ae9b91fed..aab288307e87dd1755a224128a45a4ee4637bf57 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
 @@ -10406,10 +10406,6 @@
@@ -4360,33 +3994,7 @@ index 9a1da4812c541c3292c56c698fd45f0ae9b91fed..45915ce06a8ddc127184a1b57cae414e
    "ec045fc4902f8611": "プロバイダーの状態確認の間隔",
    "bae66b38e31db722": "プロバイダーの利用可否、バージョン、認証状態を更新します。モデルカタログの更新はプロバイダーの更新確認に従います。",
    "4105164e21ea3baf": "ホストの電源モニター",
-@@ -18163,7 +18195,6 @@
-   "f6e315143348a1ff": "このアプリと、対象リリースがデータベースに対応している接続済みのすべてのマシンを切り替えます。",
-   "22ebda96e6e5d30b": "更新トラック",
-   "8e331bd08e2e005e": "ホストされたアプリのリリースチャネルを切り替えます。",
--  "36c7621ada1896ee": "ナビゲーション項目",
-   "660d62a2c17be79f": "テーマ",
-   "0acdabe0cc54abe7": "システムに従う",
-   "a0e2f0f6d62630a3": "テーマの組み合わせ",
-@@ -18549,9 +18580,6 @@
-   "9576ed9e37ba8a78": "設定の検索をクリア",
-   "df39fd80b3b9e7e7": "設定の検索結果",
-   "be82bbfef472ab44": "一致する設定はありません",
--  "6dc60d2bf74253b3": "すべてのナビゲーション項目を表示",
--  "4ffc7bec32e0b867": ["ナビゲーション項目: ", ["total"], " 個中 ", ["enabled"], " 個がオン"],
--  "e164e8883d084536": "サイドバーに表示するリンクを選択します。設定は常に表示されます。このデバイスに保存されます。",
-   "7d79f3ae32610465": [
-     {
-       "i": 2,
-@@ -20255,7 +20283,6 @@
-   "a21b972592cbd8b3": "タイポグラフィ テキスト グレースケール アンチエイリアス macOS 細い antialiasing",
-   "11d55d2e33a6a8b3": "長い行 コードブロック 差分 ファイルプレビュー 折り返し wrap",
-   "c545435b9a68df44": "まとめる 同じ リポジトリ 環境 サイドバー combine repositories",
--  "39194bef4bf64ce3": "非表示 表示 サイドバー タブ プルリクエスト 課題 使用量",
-   "097214df6550b5b2": "並べ替え プロジェクト サイドバー 手動 作成日 最近 sort",
-   "f1057208d1899124": "スヌーズ プリセット 時刻 後で 今夜 明日 来週 リマインド snooze",
-   "79cc709a153be9b7": "使用量 クォータ レート制限 リセット 再開 復旧 続行 usage limit",
-@@ -20487,7 +20514,6 @@
+@@ -20487,7 +20519,6 @@
    "5d79960ab601b701": "ショートカットを選択",
    "2fbd421139ce3c29": "戻る",
    "c4828c33d09ed09c": "進む",
@@ -4394,7 +4002,7 @@ index 9a1da4812c541c3292c56c698fd45f0ae9b91fed..45915ce06a8ddc127184a1b57cae414e
    "aba2fe3ecdb4e1ed": [
      [
        "count",
-@@ -22384,7 +22410,13 @@
+@@ -22384,7 +22415,13 @@
    "aefb74928bd5de6a": "対応済みにする",
    "4412f47232ce48f8": "引き継ぐ",
    "079c938b15263152": [
@@ -4409,7 +4017,7 @@ index 9a1da4812c541c3292c56c698fd45f0ae9b91fed..45915ce06a8ddc127184a1b57cae414e
    ],
    "41c31c6ea26aba37": "整理",
    "cdba86ce40c29852": "引き継ぐ",
-@@ -22425,5 +22457,35 @@
+@@ -22425,5 +22462,31 @@
    "50423d47fe8e463f": "このコピーでは更新をインストールできません。AppImage を直接実行するか、Ubuntu または Debian で .deb パッケージをインストールしてください。",
    "c38ec1ad5100c82e": "手動更新が必要です",
    "bfd4ecb7c3b3287e": "ダウンロードページを開く",
@@ -4435,19 +4043,15 @@ index 9a1da4812c541c3292c56c698fd45f0ae9b91fed..45915ce06a8ddc127184a1b57cae414e
 +  "b40217dc5989ea0e": "アカウントを管理",
 +  "7eefcf3b749b10fe": "環境",
 +  "25415cc0bf291cfb": "共有とアクセス",
-+  "f7cbbb7284f51a42": "使用状況のショートカット",
 +  "8a135e63b19b5636": "設定",
-+  "0e6454e1e36ce453": "使用状況のショートカットを表示",
-+  "7b0429bc05a09dd1": "サイドバーのプロフィールの横に使用状況のショートカットを表示します。",
 +  "8ff97a0106dce00f": "名前とプロフィール写真",
 +  "792a646b0536ef26": "プロフィール 名前 画像 アバター 写真 メール サインイン サインアウト T3 Connect",
-+  "c01eb84cdf1c2330": "非表示 表示 サイドバー ナビゲーション 項目 使用状況",
 +  "e7e4f7d4cdb3bd8c": "Luna ホーム",
 +  "9f7e11e10f43ec0f": "再起動",
 +  "da40b3b52a1803dc": [["percent"], "%"]
  }
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index 099402b3411755022b81e299b5d64e8fffb046bd..ddb2f198a48812fd4c7fbb3e1af3dd0f27bf0713 100644
+index 099402b3411755022b81e299b5d64e8fffb046bd..61ec37f47b802e8be28fdbe525daf00e0294e78e 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
 @@ -7813,7 +7813,15 @@
@@ -4564,33 +4168,7 @@ index 099402b3411755022b81e299b5d64e8fffb046bd..ddb2f198a48812fd4c7fbb3e1af3dd0f
    "ec045fc4902f8611": "제공자 상태 확인 간격",
    "bae66b38e31db722": "제공자 사용 가능 여부, 버전, 인증 상태를 새로 고칩니다. 모델 카탈로그 업데이트는 제공자 업데이트 확인을 따릅니다.",
    "4105164e21ea3baf": "호스트 전원 모니터",
-@@ -18040,7 +18080,6 @@
-   "f6e315143348a1ff": "이 앱과, 대상 릴리스가 데이터베이스를 지원하는 연결된 모든 머신을 전환합니다.",
-   "22ebda96e6e5d30b": "업데이트 트랙",
-   "8e331bd08e2e005e": "호스팅된 앱의 릴리스 채널을 전환합니다.",
--  "36c7621ada1896ee": "탐색 항목",
-   "660d62a2c17be79f": "테마",
-   "0acdabe0cc54abe7": "시스템 설정 따르기",
-   "a0e2f0f6d62630a3": "테마 혼합",
-@@ -18426,9 +18465,6 @@
-   "9576ed9e37ba8a78": "설정 검색어 지우기",
-   "df39fd80b3b9e7e7": "설정 검색 결과",
-   "be82bbfef472ab44": "일치하는 설정이 없습니다",
--  "6dc60d2bf74253b3": "모든 탐색 항목 표시",
--  "4ffc7bec32e0b867": ["탐색 항목: ", ["total"], "개 중 ", ["enabled"], "개 켜짐"],
--  "e164e8883d084536": "사이드바에 표시할 링크를 선택하세요. 설정은 항상 표시됩니다. 이 기기에 저장됩니다.",
-   "7d79f3ae32610465": [
-     {
-       "i": 1,
-@@ -20107,7 +20143,6 @@
-   "a21b972592cbd8b3": "타이포그래피 텍스트 그레이스케일 안티 앨리어싱 macOS 얇게",
-   "11d55d2e33a6a8b3": "긴 줄 코드 블록 변경 사항 파일 미리 보기",
-   "c545435b9a68df44": "같은 저장소 묶기 환경 사이드바",
--  "39194bef4bf64ce3": "숨기기 표시 사이드바 탭 풀 리퀘스트 이슈 사용량",
-   "097214df6550b5b2": "프로젝트 정렬 사이드바 수동 생성일 최근",
-   "f1057208d1899124": "다시 알림 프리셋 시간 나중에 오늘 밤 내일 다음 주 알림",
-   "79cc709a153be9b7": "사용량 할당량 속도 제한 초기화 깨우기 복구 계속",
-@@ -20325,7 +20360,6 @@
+@@ -20325,7 +20365,6 @@
    "5d79960ab601b701": "단축키 선택",
    "2fbd421139ce3c29": "뒤로",
    "c4828c33d09ed09c": "앞으로",
@@ -4598,7 +4176,7 @@ index 099402b3411755022b81e299b5d64e8fffb046bd..ddb2f198a48812fd4c7fbb3e1af3dd0f
    "aba2fe3ecdb4e1ed": [
      [
        "count",
-@@ -22211,7 +22245,13 @@
+@@ -22211,7 +22250,13 @@
    "aefb74928bd5de6a": "정리",
    "4412f47232ce48f8": "넘기기",
    "079c938b15263152": [
@@ -4613,7 +4191,7 @@ index 099402b3411755022b81e299b5d64e8fffb046bd..ddb2f198a48812fd4c7fbb3e1af3dd0f
    ],
    "41c31c6ea26aba37": "분류",
    "cdba86ce40c29852": "전달",
-@@ -22252,5 +22292,35 @@
+@@ -22252,5 +22297,31 @@
    "50423d47fe8e463f": "이 복사본은 업데이트를 설치할 수 없습니다. AppImage를 직접 실행하거나 Ubuntu 또는 Debian에서 .deb 패키지를 설치하세요.",
    "c38ec1ad5100c82e": "수동 업데이트 필요",
    "bfd4ecb7c3b3287e": "다운로드 페이지 열기",
@@ -4639,19 +4217,15 @@ index 099402b3411755022b81e299b5d64e8fffb046bd..ddb2f198a48812fd4c7fbb3e1af3dd0f
 +  "b40217dc5989ea0e": "계정 관리",
 +  "7eefcf3b749b10fe": "환경",
 +  "25415cc0bf291cfb": "공유 및 액세스",
-+  "f7cbbb7284f51a42": "사용량 바로가기",
 +  "8a135e63b19b5636": "설정",
-+  "0e6454e1e36ce453": "사용량 바로가기 표시",
-+  "7b0429bc05a09dd1": "사이드바의 프로필 옆에 사용량 바로가기를 표시합니다.",
 +  "8ff97a0106dce00f": "이름 및 프로필 사진",
 +  "792a646b0536ef26": "프로필 이름 이미지 아바타 사진 이메일 로그인 로그아웃 T3 Connect",
-+  "c01eb84cdf1c2330": "숨기기 표시 사이드바 탐색 항목 사용량",
 +  "e7e4f7d4cdb3bd8c": "Luna 홈",
 +  "9f7e11e10f43ec0f": "다시 시작",
 +  "da40b3b52a1803dc": [["percent"], "%"]
  }
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index dfa11c1ea5a4d915d7bce4c9648459f0b1af3ae8..c7c7cb88af1694e332efa4867c63443b28e3b85a 100644
+index dfa11c1ea5a4d915d7bce4c9648459f0b1af3ae8..458c85857512e4253e05504bc404aae4bb63ef62 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
 @@ -9272,7 +9272,11 @@
@@ -4774,33 +4348,7 @@ index dfa11c1ea5a4d915d7bce4c9648459f0b1af3ae8..c7c7cb88af1694e332efa4867c63443b
      ]
    ],
    "ec045fc4902f8611": "Interwał sprawdzania stanu dostawcy",
-@@ -20533,7 +20566,6 @@
-   "f6e315143348a1ff": "Przełącza tę aplikację i każdy połączony komputer, którego bazę danych obsługuje docelowe wydanie.",
-   "22ebda96e6e5d30b": "Kanał aktualizacji",
-   "8e331bd08e2e005e": "Przełącza kanał wydań aplikacji hostowanej.",
--  "36c7621ada1896ee": "Elementy nawigacji",
-   "660d62a2c17be79f": "Motyw",
-   "0acdabe0cc54abe7": "Zgodnie z systemem",
-   "a0e2f0f6d62630a3": "Miks motywu",
-@@ -20919,9 +20951,6 @@
-   "9576ed9e37ba8a78": "Wyczyść wyszukiwanie ustawień",
-   "df39fd80b3b9e7e7": "Wyniki wyszukiwania ustawień",
-   "be82bbfef472ab44": "Nie znaleziono ustawień",
--  "6dc60d2bf74253b3": "Pokaż wszystkie elementy nawigacji",
--  "4ffc7bec32e0b867": ["Elementy nawigacji: włączone ", ["enabled"], " z ", ["total"]],
--  "e164e8883d084536": "Wybierz linki widoczne na pasku bocznym. Ustawienia są zawsze widoczne. Zapisano na tym urządzeniu.",
-   "7d79f3ae32610465": [
-     {
-       "i": 1,
-@@ -22702,7 +22731,6 @@
-   "a21b972592cbd8b3": "typografia tekst skala szarości wygładzanie macos cienkie",
-   "11d55d2e33a6a8b3": "długie linie bloki kodu diffy podglądy plików",
-   "c545435b9a68df44": "łącz pasujące repozytoria środowiska panel boczny",
--  "39194bef4bf64ce3": "ukryj pokaż pasek boczny karty pull requesty zgłoszenia użycie",
-   "097214df6550b5b2": "sortuj projekty panel boczny ręcznie utworzone ostatnie",
-   "f1057208d1899124": "uśpij gotowe ustawienia czasy później dziś wieczorem jutro w przyszłym tygodniu przypomnij",
-   "79cc709a153be9b7": "użycie limit limit zapytań reset obudź odzyskaj kontynuuj",
-@@ -22951,7 +22979,6 @@
+@@ -22951,7 +22984,6 @@
    "5d79960ab601b701": "Wybierz skrót",
    "2fbd421139ce3c29": "Wstecz",
    "c4828c33d09ed09c": "Do przodu",
@@ -4808,7 +4356,7 @@ index dfa11c1ea5a4d915d7bce4c9648459f0b1af3ae8..c7c7cb88af1694e332efa4867c63443b
    "aba2fe3ecdb4e1ed": [
      [
        "count",
-@@ -25150,5 +25177,39 @@
+@@ -25150,5 +25182,35 @@
    "50423d47fe8e463f": "Ta kopia nie może instalować aktualizacji. Uruchom plik AppImage bezpośrednio lub zainstaluj pakiet .deb w Ubuntu lub Debianie.",
    "c38ec1ad5100c82e": "Wymagana ręczna aktualizacja",
    "bfd4ecb7c3b3287e": "Otwórz stronę pobierania",
@@ -4838,19 +4386,15 @@ index dfa11c1ea5a4d915d7bce4c9648459f0b1af3ae8..c7c7cb88af1694e332efa4867c63443b
 +  "b40217dc5989ea0e": "Zarządzaj kontem",
 +  "7eefcf3b749b10fe": "Środowiska",
 +  "25415cc0bf291cfb": "Udostępnianie i dostęp",
-+  "f7cbbb7284f51a42": "Skrót do użycia",
 +  "8a135e63b19b5636": "Ustawienia",
-+  "0e6454e1e36ce453": "Pokaż skrót do użycia",
-+  "7b0429bc05a09dd1": "Pokaż skrót do statystyk użycia obok profilu na pasku bocznym.",
 +  "8ff97a0106dce00f": "Nazwa i zdjęcie profilowe",
 +  "792a646b0536ef26": "profil nazwa obraz awatar zdjęcie e-mail logowanie wylogowanie T3 Connect",
-+  "c01eb84cdf1c2330": "ukryj pokaż pasek boczny nawigacja wpisy użycie",
 +  "e7e4f7d4cdb3bd8c": "Strona główna Luna",
 +  "9f7e11e10f43ec0f": "Uruchom ponownie",
 +  "da40b3b52a1803dc": [["percent"], "%"]
  }
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index d3b6e85b18d5d567be6c97da1575537bc48f3caf..7e1c3a10db3adc131e531c63256a8fd0e8b47299 100644
+index d3b6e85b18d5d567be6c97da1575537bc48f3caf..80937c69716383444eab03835525adf1533a7c55 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
 @@ -8408,7 +8408,11 @@
@@ -4978,33 +4522,7 @@ index d3b6e85b18d5d567be6c97da1575537bc48f3caf..7e1c3a10db3adc131e531c63256a8fd0
    "ec045fc4902f8611": "Intervalo de saúde dos provedores",
    "bae66b38e31db722": "Atualiza a disponibilidade, as versões e o estado de autenticação dos provedores. As atualizações do catálogo de modelos seguem as verificações de atualização dos provedores.",
    "4105164e21ea3baf": "Monitor de energia do host",
-@@ -19076,7 +19119,6 @@
-   "f6e315143348a1ff": "Muda este app e todas as máquinas conectadas cujo banco de dados a versão de destino suporta.",
-   "22ebda96e6e5d30b": "Canal de atualização",
-   "8e331bd08e2e005e": "Muda o canal de versão do app hospedado.",
--  "36c7621ada1896ee": "Itens de navegação",
-   "660d62a2c17be79f": "Tema",
-   "0acdabe0cc54abe7": "Seguir o sistema",
-   "a0e2f0f6d62630a3": "Mistura de temas",
-@@ -19462,9 +19504,6 @@
-   "9576ed9e37ba8a78": "Limpar pesquisa de configurações",
-   "df39fd80b3b9e7e7": "Resultados da pesquisa de configurações",
-   "be82bbfef472ab44": "Nenhuma configuração encontrada",
--  "6dc60d2bf74253b3": "Mostrar todos os itens de navegação",
--  "4ffc7bec32e0b867": ["Itens de navegação: ", ["enabled"], " de ", ["total"], " ativados"],
--  "e164e8883d084536": "Escolha os links da barra lateral. Configurações fica sempre visível. Salvo neste dispositivo.",
-   "7d79f3ae32610465": [
-     {
-       "i": 1,
-@@ -21180,7 +21219,6 @@
-   "a21b972592cbd8b3": "tipografia texto tons de cinza antialiasing macos fino",
-   "11d55d2e33a6a8b3": "linhas longas blocos de código diffs pré-visualizações de arquivos",
-   "c545435b9a68df44": "combinar repositórios correspondentes ambientes barra lateral",
--  "39194bef4bf64ce3": "ocultar mostrar barra lateral abas pull requests issues uso",
-   "097214df6550b5b2": "ordenar projetos barra lateral manual criação recentes",
-   "f1057208d1899124": "adiar predefinições horários mais tarde hoje à noite amanhã próxima semana lembrar",
-   "79cc709a153be9b7": "uso cota limite de taxa redefinir despertar recuperar continuar",
-@@ -21409,7 +21447,6 @@
+@@ -21409,7 +21452,6 @@
    "5d79960ab601b701": "Escolher atalho",
    "2fbd421139ce3c29": "Voltar",
    "c4828c33d09ed09c": "Avançar",
@@ -5012,7 +4530,7 @@ index d3b6e85b18d5d567be6c97da1575537bc48f3caf..7e1c3a10db3adc131e531c63256a8fd0
    "aba2fe3ecdb4e1ed": [
      [
        "count",
-@@ -23480,5 +23517,35 @@
+@@ -23480,5 +23522,31 @@
      "Atualize o T3 Code manualmente para a versão ",
      ["version"],
      " nesta máquina."
@@ -5038,19 +4556,15 @@ index d3b6e85b18d5d567be6c97da1575537bc48f3caf..7e1c3a10db3adc131e531c63256a8fd0
 +  "b40217dc5989ea0e": "Gerenciar conta",
 +  "7eefcf3b749b10fe": "Ambientes",
 +  "25415cc0bf291cfb": "Compartilhamento e acesso",
-+  "f7cbbb7284f51a42": "Atalho de uso",
 +  "8a135e63b19b5636": "Configurações",
-+  "0e6454e1e36ce453": "Mostrar atalho de uso",
-+  "7b0429bc05a09dd1": "Mostrar o atalho de uso ao lado do seu perfil na barra lateral.",
 +  "8ff97a0106dce00f": "Nome e foto do perfil",
 +  "792a646b0536ef26": "perfil nome imagem avatar foto e-mail entrar sair T3 Connect",
-+  "c01eb84cdf1c2330": "ocultar mostrar barra lateral navegação entradas uso",
 +  "e7e4f7d4cdb3bd8c": "Início do Luna",
 +  "9f7e11e10f43ec0f": "Reiniciar",
 +  "da40b3b52a1803dc": [["percent"], "%"]
  }
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index 6f7393919294e625ad675cc31ea4fe4f8cdcfcc1..7299af74857fce9b9faa566b8e5574aed737a8d9 100644
+index 6f7393919294e625ad675cc31ea4fe4f8cdcfcc1..b9400bd9380791df65272964a7857b315453bdb3 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
 @@ -9201,7 +9201,11 @@
@@ -5173,33 +4687,7 @@ index 6f7393919294e625ad675cc31ea4fe4f8cdcfcc1..7299af74857fce9b9faa566b8e5574ae
      ]
    ],
    "ec045fc4902f8611": "Интервал проверки провайдеров",
-@@ -20350,7 +20383,6 @@
-   "f6e315143348a1ff": "Переключает это приложение и каждую подключённую машину, базу данных которой поддерживает целевой релиз.",
-   "22ebda96e6e5d30b": "Канал обновлений",
-   "8e331bd08e2e005e": "Переключает канал релизов веб-приложения.",
--  "36c7621ada1896ee": "Элементы навигации",
-   "660d62a2c17be79f": "Тема",
-   "0acdabe0cc54abe7": "Как в системе",
-   "a0e2f0f6d62630a3": "Сочетание тем",
-@@ -20736,9 +20768,6 @@
-   "9576ed9e37ba8a78": "Очистить поиск по настройкам",
-   "df39fd80b3b9e7e7": "Результаты поиска по настройкам",
-   "be82bbfef472ab44": "Настройки не найдены",
--  "6dc60d2bf74253b3": "Показать все элементы навигации",
--  "4ffc7bec32e0b867": ["Элементы навигации: включено ", ["enabled"], " из ", ["total"]],
--  "e164e8883d084536": "Выберите ссылки для боковой панели. Настройки всегда видны. Сохраняется на этом устройстве.",
-   "7d79f3ae32610465": [
-     "Включено ",
-     {
-@@ -22523,7 +22552,6 @@
-   "a21b972592cbd8b3": "типографика текст оттенки серого сглаживание macos тонкий",
-   "11d55d2e33a6a8b3": "длинные строки блоки кода диффы предпросмотр файлов",
-   "c545435b9a68df44": "объединить одинаковые репозитории окружения боковая панель",
--  "39194bef4bf64ce3": "скрыть показать боковая панель вкладки пул-реквесты задачи использование",
-   "097214df6550b5b2": "сортировка проекты боковая панель вручную создание недавние",
-   "f1057208d1899124": "отложить пресеты время позже вечером завтра на следующей неделе напомнить",
-   "79cc709a153be9b7": "использование квота лимит запросов сброс пробуждение восстановить продолжить",
-@@ -22768,7 +22796,6 @@
+@@ -22768,7 +22801,6 @@
    "5d79960ab601b701": "Выбрать сочетание",
    "2fbd421139ce3c29": "Назад",
    "c4828c33d09ed09c": "Вперёд",
@@ -5207,7 +4695,7 @@ index 6f7393919294e625ad675cc31ea4fe4f8cdcfcc1..7299af74857fce9b9faa566b8e5574ae
    "aba2fe3ecdb4e1ed": [
      [
        "count",
-@@ -24994,5 +25021,35 @@
+@@ -24994,5 +25026,31 @@
    "50423d47fe8e463f": "Эта копия не может устанавливать обновления. Запускайте AppImage напрямую или установите пакет .deb в Ubuntu или Debian.",
    "c38ec1ad5100c82e": "Требуется обновление вручную",
    "bfd4ecb7c3b3287e": "Открыть страницу загрузки",
@@ -5233,19 +4721,15 @@ index 6f7393919294e625ad675cc31ea4fe4f8cdcfcc1..7299af74857fce9b9faa566b8e5574ae
 +  "b40217dc5989ea0e": "Управление учётной записью",
 +  "7eefcf3b749b10fe": "Окружения",
 +  "25415cc0bf291cfb": "Общий доступ и права",
-+  "f7cbbb7284f51a42": "Ярлык статистики",
 +  "8a135e63b19b5636": "Настройки",
-+  "0e6454e1e36ce453": "Показать ярлык статистики",
-+  "7b0429bc05a09dd1": "Показывать ярлык статистики рядом с профилем на боковой панели.",
 +  "8ff97a0106dce00f": "Имя и фото профиля",
 +  "792a646b0536ef26": "профиль имя изображение аватар фото почта вход выход T3 Connect",
-+  "c01eb84cdf1c2330": "скрыть показать боковая панель навигация элементы использование статистика",
 +  "e7e4f7d4cdb3bd8c": "Главная Luna",
 +  "9f7e11e10f43ec0f": "Перезапустить",
 +  "da40b3b52a1803dc": [["percent"], "%"]
  }
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index 952805396e8ba4102438af2cf2217d2036894da2..383e97f130deb1eaad04be4a97b4ba7445d6c996 100644
+index 952805396e8ba4102438af2cf2217d2036894da2..09857b551f8620aed02c8e8e18ab1b0f3532a0ab 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
 @@ -8314,7 +8314,11 @@
@@ -5373,33 +4857,7 @@ index 952805396e8ba4102438af2cf2217d2036894da2..383e97f130deb1eaad04be4a97b4ba74
    "ec045fc4902f8611": "Intervall för leverantörshälsa",
    "bae66b38e31db722": "Uppdatera leverantörernas tillgänglighet, versioner och autentiseringsstatus. Uppdateringar av modellkatalogen följer leverantörens uppdateringskontroller.",
    "4105164e21ea3baf": "Strömövervakning av värd",
-@@ -18940,7 +18983,6 @@
-   "f6e315143348a1ff": "Byter den här appen och varje ansluten dator vars databas målversionen stöder.",
-   "22ebda96e6e5d30b": "Uppdateringsspår",
-   "8e331bd08e2e005e": "Byter releasekanal för den webbaserade appen.",
--  "36c7621ada1896ee": "Navigeringsposter",
-   "660d62a2c17be79f": "Tema",
-   "0acdabe0cc54abe7": "Följ systemet",
-   "a0e2f0f6d62630a3": "Temablandning",
-@@ -19326,9 +19368,6 @@
-   "9576ed9e37ba8a78": "Rensa sökningen i inställningar",
-   "df39fd80b3b9e7e7": "Sökresultat i inställningar",
-   "be82bbfef472ab44": "Inga inställningar hittades",
--  "6dc60d2bf74253b3": "Visa alla navigeringsposter",
--  "4ffc7bec32e0b867": ["Navigeringsposter: ", ["enabled"], " av ", ["total"], " på"],
--  "e164e8883d084536": "Välj länkarna i sidofältet. Inställningar visas alltid. Sparas på den här enheten.",
-   "7d79f3ae32610465": [
-     {
-       "i": 1,
-@@ -21046,7 +21085,6 @@
-   "a21b972592cbd8b3": "typografi text gråskala kantutjämning macos tunn",
-   "11d55d2e33a6a8b3": "långa rader kodblock diffar filförhandsvisningar radbrytning",
-   "c545435b9a68df44": "kombinera matchande repon miljöer sidofält",
--  "39194bef4bf64ce3": "dölj visa sidofält flikar pull requests ärenden användning",
-   "097214df6550b5b2": "sortera projekt sidofält manuellt skapade senaste",
-   "f1057208d1899124": "snooza förval tider senare i kväll i morgon nästa vecka påminn snooze",
-   "79cc709a153be9b7": "användning kvot hastighetsbegränsning återställning vakna återhämta fortsätt",
-@@ -21277,7 +21315,6 @@
+@@ -21277,7 +21320,6 @@
    "5d79960ab601b701": "Välj kortkommando",
    "2fbd421139ce3c29": "Gå tillbaka",
    "c4828c33d09ed09c": "Gå framåt",
@@ -5407,7 +4865,7 @@ index 952805396e8ba4102438af2cf2217d2036894da2..383e97f130deb1eaad04be4a97b4ba74
    "aba2fe3ecdb4e1ed": [
      [
        "count",
-@@ -23308,5 +23345,35 @@
+@@ -23308,5 +23350,31 @@
    "50423d47fe8e463f": "Den här kopian kan inte installera uppdateringar. Kör AppImage-filen direkt eller installera .deb-paketet på Ubuntu eller Debian.",
    "c38ec1ad5100c82e": "Manuell uppdatering krävs",
    "bfd4ecb7c3b3287e": "Öppna nedladdningssidan",
@@ -5433,19 +4891,15 @@ index 952805396e8ba4102438af2cf2217d2036894da2..383e97f130deb1eaad04be4a97b4ba74
 +  "b40217dc5989ea0e": "Hantera konto",
 +  "7eefcf3b749b10fe": "Miljöer",
 +  "25415cc0bf291cfb": "Delning och åtkomst",
-+  "f7cbbb7284f51a42": "Genväg till användning",
 +  "8a135e63b19b5636": "Inställningar",
-+  "0e6454e1e36ce453": "Visa genväg till användning",
-+  "7b0429bc05a09dd1": "Visa genvägen till användning bredvid din profil i sidofältet.",
 +  "8ff97a0106dce00f": "Namn och profilbild",
 +  "792a646b0536ef26": "profil namn bild avatar foto e-post logga in logga ut T3 Connect",
-+  "c01eb84cdf1c2330": "dölj visa sidofält navigering poster användning",
 +  "e7e4f7d4cdb3bd8c": "Lunas startsida",
 +  "9f7e11e10f43ec0f": "Starta om",
 +  "da40b3b52a1803dc": [["percent"], "%"]
  }
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index 0086bb9792a92fcf454acf97f4a1025ea1641f96..7dbde45fc8f26893141f7bb725767f50620784f8 100644
+index 0086bb9792a92fcf454acf97f4a1025ea1641f96..5b793a60e8941dd3cbf91d3ff763aa9981b72fd2 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
 @@ -7644,7 +7644,11 @@
@@ -5559,33 +5013,7 @@ index 0086bb9792a92fcf454acf97f4a1025ea1641f96..7dbde45fc8f26893141f7bb725767f50
    "ec045fc4902f8611": "提供方状态检查间隔",
    "bae66b38e31db722": "刷新提供方的可用状态、版本和认证状态。模型目录是否更新取决于“提供方更新检查”设置。",
    "4105164e21ea3baf": "主机电源监测",
-@@ -17733,7 +17773,6 @@
-   "f6e315143348a1ff": "切换此应用，以及所有数据库受目标版本支持的已连接机器。",
-   "22ebda96e6e5d30b": "更新通道",
-   "8e331bd08e2e005e": "切换托管版应用的发布通道。",
--  "36c7621ada1896ee": "导航项",
-   "660d62a2c17be79f": "主题",
-   "0acdabe0cc54abe7": "跟随系统",
-   "a0e2f0f6d62630a3": "主题混搭",
-@@ -18115,9 +18154,6 @@
-   "9576ed9e37ba8a78": "清除设置搜索",
-   "df39fd80b3b9e7e7": "设置搜索结果",
-   "be82bbfef472ab44": "未找到设置",
--  "6dc60d2bf74253b3": "显示所有导航项",
--  "4ffc7bec32e0b867": ["导航项：已启用 ", ["enabled"], "/", ["total"], " 项"],
--  "e164e8883d084536": "选择侧边栏中显示的链接。设置始终可见。保存在此设备上。",
-   "7d79f3ae32610465": [
-     "已开启 ",
-     {
-@@ -19767,7 +19803,6 @@
-   "a21b972592cbd8b3": "排版 文本 灰度 抗锯齿 macos 细",
-   "11d55d2e33a6a8b3": "长行 代码块 差异 文件预览",
-   "c545435b9a68df44": "合并 相同 仓库 环境 侧边栏 项目分组",
--  "39194bef4bf64ce3": "隐藏 显示 侧边栏 标签页 PR 拉取请求 问题 用量",
-   "097214df6550b5b2": "排序 项目 侧边栏 手动 创建 最近",
-   "f1057208d1899124": "稍后处理 预设 时间 稍后 今晚 明天 下周 提醒",
-   "79cc709a153be9b7": "用量 配额 速率限制 重置 唤醒 恢复 继续",
-@@ -19975,7 +20010,6 @@
+@@ -19975,7 +20015,6 @@
    "5d79960ab601b701": "选择快捷键",
    "2fbd421139ce3c29": "后退",
    "c4828c33d09ed09c": "前进",
@@ -5593,7 +5021,7 @@ index 0086bb9792a92fcf454acf97f4a1025ea1641f96..7dbde45fc8f26893141f7bb725767f50
    "aba2fe3ecdb4e1ed": [
      [
        "count",
-@@ -21833,7 +21867,15 @@
+@@ -21833,7 +21872,15 @@
    "1d0c0c1419decff5": "置顶",
    "aefb74928bd5de6a": "搞定",
    "4412f47232ce48f8": "移交",
@@ -5610,7 +5038,7 @@ index 0086bb9792a92fcf454acf97f4a1025ea1641f96..7dbde45fc8f26893141f7bb725767f50
    "41c31c6ea26aba37": "整理",
    "cdba86ce40c29852": "交接",
    "1957ad8996a70911": [
-@@ -21873,5 +21915,35 @@
+@@ -21873,5 +21920,31 @@
    "50423d47fe8e463f": "此副本无法安装更新。请直接运行 AppImage，或在 Ubuntu 或 Debian 上安装 .deb 软件包。",
    "c38ec1ad5100c82e": "需要手动更新",
    "bfd4ecb7c3b3287e": "打开下载页面",
@@ -5636,13 +5064,9 @@ index 0086bb9792a92fcf454acf97f4a1025ea1641f96..7dbde45fc8f26893141f7bb725767f50
 +  "b40217dc5989ea0e": "管理账户",
 +  "7eefcf3b749b10fe": "环境",
 +  "25415cc0bf291cfb": "共享与访问",
-+  "f7cbbb7284f51a42": "用量快捷方式",
 +  "8a135e63b19b5636": "设置",
-+  "0e6454e1e36ce453": "显示用量快捷方式",
-+  "7b0429bc05a09dd1": "在侧边栏的个人资料旁显示用量快捷方式。",
 +  "8ff97a0106dce00f": "名称和头像",
 +  "792a646b0536ef26": "个人资料 名称 图片 头像 照片 电子邮件 登录 退出 T3 Connect",
-+  "c01eb84cdf1c2330": "隐藏 显示 侧边栏 导航 条目 用量",
 +  "e7e4f7d4cdb3bd8c": "Luna 主页",
 +  "9f7e11e10f43ec0f": "重启",
 +  "da40b3b52a1803dc": [["percent"], "%"]

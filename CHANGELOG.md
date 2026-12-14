@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Restored Pull requests and Issues beside the profile and Usage shortcuts. Choose which shortcuts to show in Settings → General → Sidebar → Navigation entries.
+- Updated the install examples to use `~/code/luna` and credited Cognify Design LLC for Luna Theme.
+
 ## 0.1.0 — 2026-12-14
 
 First public version, based on T3 Code `0.1.17-nightly.20261214.6195`.
