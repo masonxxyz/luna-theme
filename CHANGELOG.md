@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Removed the Luna logo and name from the sidebar header.
 - Restored Pull requests and Issues beside the profile and Usage shortcuts. Choose which shortcuts to show in Settings → General → Sidebar → Navigation entries.
 - Updated the install examples to use `~/code/luna` and credited Cognify Design LLC for Luna Theme.
 

@@ -2855,53 +2855,104 @@ index 35a6f7806972e9dc9e039ce6115eba24451abbdf..445dec40284d09a93e497d942adb6e0e
  
    return (
 diff --git a/apps/web/src/components/sidebar/SidebarChrome.tsx b/apps/web/src/components/sidebar/SidebarChrome.tsx
-index 28c7d064bfbdf6962d7b53a665ce40376108d9cf..1b8f74aa8da13012a3c5476765bab661001c7756 100644
+index 28c7d064bfbdf6962d7b53a665ce40376108d9cf..87ab98ce96b65a32c10be3ff71be15df104c7115 100644
 --- a/apps/web/src/components/sidebar/SidebarChrome.tsx
 +++ b/apps/web/src/components/sidebar/SidebarChrome.tsx
-@@ -1,4 +1,4 @@
+@@ -1,8 +1,8 @@
 -import { ArrowLeftIcon, ArrowRightIcon, ChartNoAxesColumnIcon, SettingsIcon } from "lucide-react";
 +import { ArrowLeftIcon, ArrowRightIcon, ChartNoAxesColumnIcon } from "lucide-react";
  import type { ReactNode } from "react";
  import { T, useGT } from "gt-react";
  import { memo } from "react";
-@@ -17,7 +17,8 @@ import { hasMcpFailuresAtom } from "../../state/presentation";
+-import { Link, useLocation, useNavigate } from "@tanstack/react-router";
++import { useLocation, useNavigate } from "@tanstack/react-router";
+ 
+ import { useAtomValue } from "@effect/atom-react";
+ import { useEnvironmentIdentificationMode } from "../../hooks/useSettings";
+@@ -17,7 +17,7 @@ import { hasMcpFailuresAtom } from "../../state/presentation";
  import { primaryServerKeybindingsAtom } from "../../state/server";
  import { cn } from "../../lib/utils";
  import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
 -import { T3Wordmark } from "../T3Wordmark";
 +import { SidebarProfileAvatar } from "../ProfileAvatar";
-+import { LunaMark } from "../LunaMark";
  import {
    resolveEnvironmentIdentificationPillLabel,
    resolveSidebarStageBackdropVariant,
-@@ -175,7 +176,7 @@ function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
-   const gt = useGT();
-   return (
-     <Link
--      aria-label={gt`T3 Code home`}
-+      aria-label={gt`Luna home`}
-       className={cn(
-         "relative z-10 ml-[var(--workspace-titlebar-content-left)] hidden h-7 w-fit min-w-0 shrink-0 items-center overflow-hidden rounded-md outline-hidden ring-ring focus-visible:ring-2 focus-visible:ring-inset md:flex",
-         onBackdrop ? "text-white" : "text-foreground",
-@@ -190,7 +191,7 @@ function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
- function SidebarBrandMark({ onBackdrop }: { onBackdrop: boolean }) {
-   return (
-     <span className="inline-flex min-w-0 items-baseline gap-1 text-sm font-medium tracking-tight">
--      <T3Wordmark aria-label="T3" className="h-[1cap] w-auto shrink-0" />
-+      <LunaMark aria-hidden className="size-3.5 self-center shrink-0" />
-       <span
-         className={cn(
-           "truncate [text-box:trim-both_cap_alphabetic] supports-[text-box:trim-both_cap_alphabetic]:py-1",
-@@ -198,7 +199,7 @@ function SidebarBrandMark({ onBackdrop }: { onBackdrop: boolean }) {
-         )}
-       >
-         {/* oxlint-disable-next-line t3code/no-untranslated-copy -- product wordmark */}
--        {"Code"}
-+        {"Luna"}
-       </span>
-     </span>
+@@ -78,16 +78,13 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
+           aria-label={gt`Toggle main sidebar`}
+         />
+       </div>
+-      <div className="relative z-10 flex h-8 min-w-0 flex-1 flex-wrap content-start items-center gap-x-2 overflow-hidden py-0.5">
+-        <div className="flex shrink-0 items-center gap-1">
+-          <SidebarBrand onBackdrop={backdropVariant !== null} />
+-          {isElectron ? (
+-            <div className="hidden items-center md:flex">
+-              <HistoryNavigationButton direction="back" onBackdrop={backdropVariant !== null} />
+-              <HistoryNavigationButton direction="forward" onBackdrop={backdropVariant !== null} />
+-            </div>
+-          ) : null}
+-        </div>
++      <div className="relative z-10 flex h-8 min-w-0 flex-1 flex-wrap content-start items-center gap-x-2 overflow-hidden py-0.5 md:ml-[var(--workspace-titlebar-content-left)]">
++        {isElectron ? (
++          <div className="hidden shrink-0 items-center md:flex">
++            <HistoryNavigationButton direction="back" onBackdrop={backdropVariant !== null} />
++            <HistoryNavigationButton direction="forward" onBackdrop={backdropVariant !== null} />
++          </div>
++        ) : null}
+         {pillLabel ? (
+           <div className="ml-1 flex h-7 items-center">
+             <Badge data-environment-identification="pill" size="sm" variant="secondary">
+@@ -119,8 +116,7 @@ export function SidebarBrandWidthProbe({
+       className="pointer-events-none invisible fixed top-0 left-0 flex w-max border-r border-transparent pr-3"
+       ref={observeWidth}
+     >
+-      <div className="ml-[var(--workspace-titlebar-content-left)] flex gap-1">
+-        <SidebarBrandMark onBackdrop={false} />
++      <div className="ml-[var(--workspace-titlebar-content-left)]">
+         {isElectron ? <div className="w-[calc(2*var(--workspace-titlebar-control-size))]" /> : null}
+       </div>
+     </div>
+@@ -171,39 +167,6 @@ function HistoryNavigationButton({
    );
-@@ -289,7 +290,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
+ }
+ 
+-function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
+-  const gt = useGT();
+-  return (
+-    <Link
+-      aria-label={gt`T3 Code home`}
+-      className={cn(
+-        "relative z-10 ml-[var(--workspace-titlebar-content-left)] hidden h-7 w-fit min-w-0 shrink-0 items-center overflow-hidden rounded-md outline-hidden ring-ring focus-visible:ring-2 focus-visible:ring-inset md:flex",
+-        onBackdrop ? "text-white" : "text-foreground",
+-      )}
+-      to="/"
+-    >
+-      <SidebarBrandMark onBackdrop={onBackdrop} />
+-    </Link>
+-  );
+-}
+-
+-function SidebarBrandMark({ onBackdrop }: { onBackdrop: boolean }) {
+-  return (
+-    <span className="inline-flex min-w-0 items-baseline gap-1 text-sm font-medium tracking-tight">
+-      <T3Wordmark aria-label="T3" className="h-[1cap] w-auto shrink-0" />
+-      <span
+-        className={cn(
+-          "truncate [text-box:trim-both_cap_alphabetic] supports-[text-box:trim-both_cap_alphabetic]:py-1",
+-          onBackdrop ? "text-white/70" : "text-muted-foreground",
+-        )}
+-      >
+-        {/* oxlint-disable-next-line t3code/no-untranslated-copy -- product wordmark */}
+-        {"Code"}
+-      </span>
+-    </span>
+-  );
+-}
+-
+ function SidebarUtilityItem({
+   icon,
+   label,
+@@ -289,7 +252,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
            <SidebarUtilityItem
              icon={
                <>
@@ -3240,7 +3291,7 @@ index 987c4c09a91156d50d6cf1396f20cfc88adf4ad3..52f2a5d4fc9226c7b6d29d67d62af8d8
          {context ? <span className="text-sm">{context}</span> : null}
        </div>
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index 41a48e136b4b4d57286585d089ac09f5887bf327..3ec623876d6a20c16cb7d03d2d6f531f75889c60 100644
+index 41a48e136b4b4d57286585d089ac09f5887bf327..953642b42fa4258e8ff662ced7fec8d48c19c6ff 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
 @@ -11044,10 +11044,6 @@
@@ -3350,7 +3401,7 @@ index 41a48e136b4b4d57286585d089ac09f5887bf327..3ec623876d6a20c16cb7d03d2d6f531f
    "aba2fe3ecdb4e1ed": [
      [
        "count",
-@@ -23542,5 +23576,31 @@
+@@ -23542,5 +23576,30 @@
    "50423d47fe8e463f": "Diese Kopie kann keine Updates installieren. Starte das AppImage direkt oder installiere unter Ubuntu oder Debian das .deb-Paket.",
    "c38ec1ad5100c82e": "Manuelles Update erforderlich",
    "bfd4ecb7c3b3287e": "Downloads öffnen",
@@ -3379,12 +3430,11 @@ index 41a48e136b4b4d57286585d089ac09f5887bf327..3ec623876d6a20c16cb7d03d2d6f531f
 +  "8a135e63b19b5636": "Einstellungen",
 +  "8ff97a0106dce00f": "Name und Profilbild",
 +  "792a646b0536ef26": "Profil Name Bild Avatar Foto E-Mail anmelden abmelden T3 Connect",
-+  "e7e4f7d4cdb3bd8c": "Luna-Startseite",
 +  "9f7e11e10f43ec0f": "Neu starten",
 +  "da40b3b52a1803dc": [["percent"], "%"]
  }
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index f7a5b05fd6adad55b777d708724656967082c29c..5a33358db5896bced3d9447c62c203d35cedda19 100644
+index f7a5b05fd6adad55b777d708724656967082c29c..cf3deb9265b865e7d3ae81591dfa16981f8a49c7 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
 @@ -8237,7 +8237,11 @@
@@ -3520,7 +3570,7 @@ index f7a5b05fd6adad55b777d708724656967082c29c..5a33358db5896bced3d9447c62c203d3
    "aba2fe3ecdb4e1ed": [
      [
        "count",
-@@ -23167,5 +23209,31 @@
+@@ -23167,5 +23209,30 @@
    "50423d47fe8e463f": "This copy can’t install updates. Run the AppImage directly or install the .deb on Ubuntu or Debian.",
    "c38ec1ad5100c82e": "Manual update required",
    "bfd4ecb7c3b3287e": "Open downloads",
@@ -3549,12 +3599,11 @@ index f7a5b05fd6adad55b777d708724656967082c29c..5a33358db5896bced3d9447c62c203d3
 +  "8a135e63b19b5636": "Settings",
 +  "8ff97a0106dce00f": "Name and profile photo",
 +  "792a646b0536ef26": "profile name picture avatar photo email sign in sign out T3 Connect",
-+  "e7e4f7d4cdb3bd8c": "Luna home",
 +  "9f7e11e10f43ec0f": "Restart",
 +  "da40b3b52a1803dc": [["percent"], "%"]
  }
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index b5223d050b0371ad5c5862fb2537fe8140826bfc..4eba7cb952fe0c908d62c530c3df3f389a39a7a5 100644
+index b5223d050b0371ad5c5862fb2537fe8140826bfc..1d6f68d526b3a63976fe42b729dd6e24100b5c01 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
 @@ -8376,7 +8376,11 @@
@@ -3690,7 +3739,7 @@ index b5223d050b0371ad5c5862fb2537fe8140826bfc..4eba7cb952fe0c908d62c530c3df3f38
    "aba2fe3ecdb4e1ed": [
      [
        "count",
-@@ -23471,5 +23513,31 @@
+@@ -23471,5 +23513,30 @@
      "Actualiza T3 Code a la versión ",
      ["version"],
      " manualmente en este equipo."
@@ -3719,12 +3768,11 @@ index b5223d050b0371ad5c5862fb2537fe8140826bfc..4eba7cb952fe0c908d62c530c3df3f38
 +  "8a135e63b19b5636": "Ajustes",
 +  "8ff97a0106dce00f": "Nombre y foto de perfil",
 +  "792a646b0536ef26": "perfil nombre imagen avatar foto correo iniciar cerrar sesión T3 Connect",
-+  "e7e4f7d4cdb3bd8c": "Inicio de Luna",
 +  "9f7e11e10f43ec0f": "Reiniciar",
 +  "da40b3b52a1803dc": [["percent"], "%"]
  }
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index 8d48a31fbf0acf65be72e7d1ca9041adffdc7f20..ee7b158f33ad228ca0eed09d28dc9049ccbbc07c 100644
+index 8d48a31fbf0acf65be72e7d1ca9041adffdc7f20..a6360e434f40a9ec261639802f29be205b82799b 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
 @@ -8423,7 +8423,11 @@
@@ -3860,7 +3908,7 @@ index 8d48a31fbf0acf65be72e7d1ca9041adffdc7f20..ee7b158f33ad228ca0eed09d28dc9049
    "aba2fe3ecdb4e1ed": [
      [
        "count",
-@@ -23579,5 +23621,31 @@
+@@ -23579,5 +23621,30 @@
      "Sur cette machine, mettez T3 Code à jour manuellement vers la version ",
      ["version"],
      "."
@@ -3889,12 +3937,11 @@ index 8d48a31fbf0acf65be72e7d1ca9041adffdc7f20..ee7b158f33ad228ca0eed09d28dc9049
 +  "8a135e63b19b5636": "Réglages",
 +  "8ff97a0106dce00f": "Nom et photo de profil",
 +  "792a646b0536ef26": "profil nom image avatar photo e-mail connexion déconnexion T3 Connect",
-+  "e7e4f7d4cdb3bd8c": "Accueil de Luna",
 +  "9f7e11e10f43ec0f": "Redémarrer",
 +  "da40b3b52a1803dc": [["percent"], "%"]
  }
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index 9a1da4812c541c3292c56c698fd45f0ae9b91fed..aab288307e87dd1755a224128a45a4ee4637bf57 100644
+index 9a1da4812c541c3292c56c698fd45f0ae9b91fed..eac780e5f29ab8ad6747db928404c397a883798b 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
 @@ -10406,10 +10406,6 @@
@@ -4017,7 +4064,7 @@ index 9a1da4812c541c3292c56c698fd45f0ae9b91fed..aab288307e87dd1755a224128a45a4ee
    ],
    "41c31c6ea26aba37": "整理",
    "cdba86ce40c29852": "引き継ぐ",
-@@ -22425,5 +22462,31 @@
+@@ -22425,5 +22462,30 @@
    "50423d47fe8e463f": "このコピーでは更新をインストールできません。AppImage を直接実行するか、Ubuntu または Debian で .deb パッケージをインストールしてください。",
    "c38ec1ad5100c82e": "手動更新が必要です",
    "bfd4ecb7c3b3287e": "ダウンロードページを開く",
@@ -4046,12 +4093,11 @@ index 9a1da4812c541c3292c56c698fd45f0ae9b91fed..aab288307e87dd1755a224128a45a4ee
 +  "8a135e63b19b5636": "設定",
 +  "8ff97a0106dce00f": "名前とプロフィール写真",
 +  "792a646b0536ef26": "プロフィール 名前 画像 アバター 写真 メール サインイン サインアウト T3 Connect",
-+  "e7e4f7d4cdb3bd8c": "Luna ホーム",
 +  "9f7e11e10f43ec0f": "再起動",
 +  "da40b3b52a1803dc": [["percent"], "%"]
  }
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index 099402b3411755022b81e299b5d64e8fffb046bd..61ec37f47b802e8be28fdbe525daf00e0294e78e 100644
+index 099402b3411755022b81e299b5d64e8fffb046bd..abd1e4820e6742c2af2a43cdafea77065c0d5c7d 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
 @@ -7813,7 +7813,15 @@
@@ -4191,7 +4237,7 @@ index 099402b3411755022b81e299b5d64e8fffb046bd..61ec37f47b802e8be28fdbe525daf00e
    ],
    "41c31c6ea26aba37": "분류",
    "cdba86ce40c29852": "전달",
-@@ -22252,5 +22297,31 @@
+@@ -22252,5 +22297,30 @@
    "50423d47fe8e463f": "이 복사본은 업데이트를 설치할 수 없습니다. AppImage를 직접 실행하거나 Ubuntu 또는 Debian에서 .deb 패키지를 설치하세요.",
    "c38ec1ad5100c82e": "수동 업데이트 필요",
    "bfd4ecb7c3b3287e": "다운로드 페이지 열기",
@@ -4220,12 +4266,11 @@ index 099402b3411755022b81e299b5d64e8fffb046bd..61ec37f47b802e8be28fdbe525daf00e
 +  "8a135e63b19b5636": "설정",
 +  "8ff97a0106dce00f": "이름 및 프로필 사진",
 +  "792a646b0536ef26": "프로필 이름 이미지 아바타 사진 이메일 로그인 로그아웃 T3 Connect",
-+  "e7e4f7d4cdb3bd8c": "Luna 홈",
 +  "9f7e11e10f43ec0f": "다시 시작",
 +  "da40b3b52a1803dc": [["percent"], "%"]
  }
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index dfa11c1ea5a4d915d7bce4c9648459f0b1af3ae8..458c85857512e4253e05504bc404aae4bb63ef62 100644
+index dfa11c1ea5a4d915d7bce4c9648459f0b1af3ae8..f600737fbe91da4042583873031fb8d6ba5c9cb5 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
 @@ -9272,7 +9272,11 @@
@@ -4356,7 +4401,7 @@ index dfa11c1ea5a4d915d7bce4c9648459f0b1af3ae8..458c85857512e4253e05504bc404aae4
    "aba2fe3ecdb4e1ed": [
      [
        "count",
-@@ -25150,5 +25182,35 @@
+@@ -25150,5 +25182,34 @@
    "50423d47fe8e463f": "Ta kopia nie może instalować aktualizacji. Uruchom plik AppImage bezpośrednio lub zainstaluj pakiet .deb w Ubuntu lub Debianie.",
    "c38ec1ad5100c82e": "Wymagana ręczna aktualizacja",
    "bfd4ecb7c3b3287e": "Otwórz stronę pobierania",
@@ -4389,12 +4434,11 @@ index dfa11c1ea5a4d915d7bce4c9648459f0b1af3ae8..458c85857512e4253e05504bc404aae4
 +  "8a135e63b19b5636": "Ustawienia",
 +  "8ff97a0106dce00f": "Nazwa i zdjęcie profilowe",
 +  "792a646b0536ef26": "profil nazwa obraz awatar zdjęcie e-mail logowanie wylogowanie T3 Connect",
-+  "e7e4f7d4cdb3bd8c": "Strona główna Luna",
 +  "9f7e11e10f43ec0f": "Uruchom ponownie",
 +  "da40b3b52a1803dc": [["percent"], "%"]
  }
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index d3b6e85b18d5d567be6c97da1575537bc48f3caf..80937c69716383444eab03835525adf1533a7c55 100644
+index d3b6e85b18d5d567be6c97da1575537bc48f3caf..84cc4202593a4805f9039cedae6a8be201fe65dd 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
 @@ -8408,7 +8408,11 @@
@@ -4530,7 +4574,7 @@ index d3b6e85b18d5d567be6c97da1575537bc48f3caf..80937c69716383444eab03835525adf1
    "aba2fe3ecdb4e1ed": [
      [
        "count",
-@@ -23480,5 +23522,31 @@
+@@ -23480,5 +23522,30 @@
      "Atualize o T3 Code manualmente para a versão ",
      ["version"],
      " nesta máquina."
@@ -4559,12 +4603,11 @@ index d3b6e85b18d5d567be6c97da1575537bc48f3caf..80937c69716383444eab03835525adf1
 +  "8a135e63b19b5636": "Configurações",
 +  "8ff97a0106dce00f": "Nome e foto do perfil",
 +  "792a646b0536ef26": "perfil nome imagem avatar foto e-mail entrar sair T3 Connect",
-+  "e7e4f7d4cdb3bd8c": "Início do Luna",
 +  "9f7e11e10f43ec0f": "Reiniciar",
 +  "da40b3b52a1803dc": [["percent"], "%"]
  }
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index 6f7393919294e625ad675cc31ea4fe4f8cdcfcc1..b9400bd9380791df65272964a7857b315453bdb3 100644
+index 6f7393919294e625ad675cc31ea4fe4f8cdcfcc1..a02b0dd71c11ef64daf158bb15ee65d7b5d694e5 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
 @@ -9201,7 +9201,11 @@
@@ -4695,7 +4738,7 @@ index 6f7393919294e625ad675cc31ea4fe4f8cdcfcc1..b9400bd9380791df65272964a7857b31
    "aba2fe3ecdb4e1ed": [
      [
        "count",
-@@ -24994,5 +25026,31 @@
+@@ -24994,5 +25026,30 @@
    "50423d47fe8e463f": "Эта копия не может устанавливать обновления. Запускайте AppImage напрямую или установите пакет .deb в Ubuntu или Debian.",
    "c38ec1ad5100c82e": "Требуется обновление вручную",
    "bfd4ecb7c3b3287e": "Открыть страницу загрузки",
@@ -4724,12 +4767,11 @@ index 6f7393919294e625ad675cc31ea4fe4f8cdcfcc1..b9400bd9380791df65272964a7857b31
 +  "8a135e63b19b5636": "Настройки",
 +  "8ff97a0106dce00f": "Имя и фото профиля",
 +  "792a646b0536ef26": "профиль имя изображение аватар фото почта вход выход T3 Connect",
-+  "e7e4f7d4cdb3bd8c": "Главная Luna",
 +  "9f7e11e10f43ec0f": "Перезапустить",
 +  "da40b3b52a1803dc": [["percent"], "%"]
  }
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index 952805396e8ba4102438af2cf2217d2036894da2..09857b551f8620aed02c8e8e18ab1b0f3532a0ab 100644
+index 952805396e8ba4102438af2cf2217d2036894da2..e97b8bbce6ecac49126a9a45638d7d68a859f1c7 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
 @@ -8314,7 +8314,11 @@
@@ -4865,7 +4907,7 @@ index 952805396e8ba4102438af2cf2217d2036894da2..09857b551f8620aed02c8e8e18ab1b0f
    "aba2fe3ecdb4e1ed": [
      [
        "count",
-@@ -23308,5 +23350,31 @@
+@@ -23308,5 +23350,30 @@
    "50423d47fe8e463f": "Den här kopian kan inte installera uppdateringar. Kör AppImage-filen direkt eller installera .deb-paketet på Ubuntu eller Debian.",
    "c38ec1ad5100c82e": "Manuell uppdatering krävs",
    "bfd4ecb7c3b3287e": "Öppna nedladdningssidan",
@@ -4894,12 +4936,11 @@ index 952805396e8ba4102438af2cf2217d2036894da2..09857b551f8620aed02c8e8e18ab1b0f
 +  "8a135e63b19b5636": "Inställningar",
 +  "8ff97a0106dce00f": "Namn och profilbild",
 +  "792a646b0536ef26": "profil namn bild avatar foto e-post logga in logga ut T3 Connect",
-+  "e7e4f7d4cdb3bd8c": "Lunas startsida",
 +  "9f7e11e10f43ec0f": "Starta om",
 +  "da40b3b52a1803dc": [["percent"], "%"]
  }
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index 0086bb9792a92fcf454acf97f4a1025ea1641f96..5b793a60e8941dd3cbf91d3ff763aa9981b72fd2 100644
+index 0086bb9792a92fcf454acf97f4a1025ea1641f96..ad830ff4ca8f1910d2fa4877c84499fe2185d0d8 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
 @@ -7644,7 +7644,11 @@
@@ -5038,7 +5079,7 @@ index 0086bb9792a92fcf454acf97f4a1025ea1641f96..5b793a60e8941dd3cbf91d3ff763aa99
    "41c31c6ea26aba37": "整理",
    "cdba86ce40c29852": "交接",
    "1957ad8996a70911": [
-@@ -21873,5 +21920,31 @@
+@@ -21873,5 +21920,30 @@
    "50423d47fe8e463f": "此副本无法安装更新。请直接运行 AppImage，或在 Ubuntu 或 Debian 上安装 .deb 软件包。",
    "c38ec1ad5100c82e": "需要手动更新",
    "bfd4ecb7c3b3287e": "打开下载页面",
@@ -5067,7 +5108,6 @@ index 0086bb9792a92fcf454acf97f4a1025ea1641f96..5b793a60e8941dd3cbf91d3ff763aa99
 +  "8a135e63b19b5636": "设置",
 +  "8ff97a0106dce00f": "名称和头像",
 +  "792a646b0536ef26": "个人资料 名称 图片 头像 照片 电子邮件 登录 退出 T3 Connect",
-+  "e7e4f7d4cdb3bd8c": "Luna 主页",
 +  "9f7e11e10f43ec0f": "重启",
 +  "da40b3b52a1803dc": [["percent"], "%"]
  }

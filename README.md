@@ -95,7 +95,7 @@ The last line prints the absolute folder to give T3. To print it again from the 
 2. Open the desktop app and choose **View → Use Custom Frontend…**. On Linux, press **Alt** if the menu is hidden.
 3. Paste the absolute path or choose **Browse…** and select the `dist` folder containing `index.html`. Select the folder itself. A GitHub repository URL, a Pages site, and an individual HTML file will not work here.
 4. Check the path in the confirmation and choose **Trust and Use** if you trust this build.
-5. After the window reloads, look for the moon beside **Luna** and the profile button at the bottom left. Close the terminal. Keep the build folder in place.
+5. After the window reloads, look for the profile button at the bottom left and the plus button beside the model picker. Close the terminal. Keep the build folder in place.
 
 T3 remembers the folder on this device and watches for a new build. Moving the folder requires selecting its new path again.
 
