@@ -30,7 +30,9 @@ jobs:
       - name: Verify desktop assets and patch round trip
         run: |
           test -s dist/index.html
-          test -s dist/luna.svg
+          cmp dist/apple-touch-icon.png t3code/apps/web/public/apple-touch-icon.png
+          grep -q 'id="boot-shell-logo" src="/apple-touch-icon.png" alt="T3 Code"' dist/index.html
+          test ! -e dist/luna.svg
           grep -q 'src="/assets/' dist/index.html
           git -C t3code diff --check HEAD
           ./luna export
