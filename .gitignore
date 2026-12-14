@@ -1,0 +1,7 @@
+/t3code/
+/dist/
+/.local/
+.DS_Store
+.env*
+*.log
+/t3code-backup-*/

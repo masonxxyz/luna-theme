@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# The public source is a reviewable diff. The upstream clone stays local.
+set -euo pipefail
+root=$(cd "$(dirname "$0")" && pwd -P)
+cd "$root"
+tag=v0.1.17-nightly.20261214.6195
+commit=939a15fda5bc66202e942b5b9e6638cb445ea568
+node_version=26.14.0
+patch="$root/luna.patch"
+saved="$root/t3code/.git/luna.patch"
+die() { printf 'Luna: %s\n' "$*" >&2; exit 1; }
+
+# Use the desktop bridge for connections. Do not inherit a separate backend.
+unset VITE_HTTP_URL VITE_WS_URL T3CODE_PORT T3CODE_HOST HOST
+export T3CODE_SINGLE_ORIGIN_DEV=1
+export T3CODE_DESKTOP_UPDATE_REPOSITORY=pingdotgg/t3code
+vite() { vp env exec --node "$node_version" vp "$@"; }
+
+verify_base() {
+  [[ -d t3code/.git && ! -L t3code ]] || die "Run ./luna install first."
+  [[ $(git -C t3code rev-parse HEAD) == "$commit" ]] ||
+    die "The local base differs from $tag. Move t3code aside to preserve edits, then rerun ./luna install."
+}
+
+snapshot() {
+  git -C t3code diff --no-ext-diff --no-color --no-renames --full-index --binary \
+    --src-prefix=a/ --dst-prefix=b/ --diff-algorithm=myers -U3 HEAD -- apps/web
+}
+
+prepare() {
+  if [[ ! -e t3code ]]; then
+    git -c advice.detachedHead=false clone --depth 1 --branch "$tag" --origin upstream \
+      https://github.com/pingdotgg/t3code.git t3code
+  fi
+  verify_base
+  if [[ -f "$saved" ]] && cmp -s "$saved" "$patch"; then
+    return
+  fi
+  if [[ -f "$saved" ]]; then
+    snapshot | cmp -s - "$saved" ||
+      die "Local edits found. Save them with ./luna export before applying a different patch."
+    git -C t3code apply --reverse "$saved"
+  else
+    git -C t3code diff --quiet HEAD -- apps/web || die "Unexpected edits in t3code/apps/web."
+  fi
+  if ! git -C t3code apply --intent-to-add "$patch"; then
+    if [[ -f "$saved" ]]; then git -C t3code apply --intent-to-add "$saved"; fi
+    die "Could not apply luna.patch to $tag."
+  fi
+  cp "$patch" "$saved"
+}
+
+build() {
+  verify_base
+  [[ ! -e dist || ( -f dist/.luna-build && ! -L dist ) ]] ||
+    die "Move the existing dist directory aside first."
+  (cd t3code/apps/web && vite build --logLevel error)
+  [[ -s t3code/apps/web/dist/index.html ]] || die "Build output missing."
+  touch t3code/apps/web/dist/.luna-build
+  # Keep the last working frontend in place until Vite finishes.
+  mkdir -p .local
+  if [[ -d dist ]]; then
+    old=$(mktemp -d "$root/.local/old.XXXXXXXX")
+    mv dist "$old/dist"
+    if ! mv t3code/apps/web/dist dist; then mv "$old/dist" dist; exit 1; fi
+    rm -rf "$old"
+  else
+    mv t3code/apps/web/dist dist
+  fi
+  printf '\nView → Use Custom Frontend…\n%s/dist\n' "$root"
+}
+
+case "${1:-help}" in
+  install|dev|build|check)
+    command -v vp >/dev/null || die "Install Vite+ from https://viteplus.dev/guide/ and reopen your terminal."
+    ;;
+esac
+case "${1:-help}" in
+  install)
+    prepare
+    (cd t3code && vite install --frozen-lockfile)
+    build
+    ;;
+  build) build ;;
+  dev)
+    verify_base
+    cd t3code/apps/web
+    export T3CODE_DEV_WEB_HOST=127.0.0.1 PORT=${LUNA_PORT:-5733}
+    exec vp env exec --node "$node_version" vp dev --host 127.0.0.1 --port "$PORT" --strictPort
+    ;;
+  check)
+    verify_base
+    (cd t3code && vite run check:changed HEAD --compact)
+    ;;
+  export)
+    verify_base
+    git -C t3code diff --check HEAD -- apps/web
+    snapshot > "$saved.tmp"
+    [[ -s "$saved.tmp" ]] || die "Refusing to replace Luna with an empty patch."
+    cp "$saved.tmp" "$patch"
+    mv "$saved.tmp" "$saved"
+    printf 'Updated luna.patch. Review it with git diff before publishing.\n'
+    ;;
+  *)
+    printf 'Usage: ./luna {install|build|dev|check|export}\n'
+    [[ ${1:-help} == help ]] || exit 1
+    ;;
+esac
